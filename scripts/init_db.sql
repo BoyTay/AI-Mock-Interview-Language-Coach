@@ -110,7 +110,11 @@ CREATE TABLE IF NOT EXISTS mistake_cards (
     ease_factor NUMERIC(4, 2) DEFAULT 2.50,
     interval_days INT DEFAULT 1,
     next_review_date DATE DEFAULT CURRENT_DATE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    source_kind VARCHAR(20),     -- INTERVIEW, WRITING, SPEAKING (migration 0007)
+    source_id INT,               -- id in interview_sessions / writing_submissions / speaking_submissions
+    source_question INT,         -- question number, INTERVIEW only
+    source_label VARCHAR(100)    -- e.g. 'IELTS Task 2 · Oct 18', built when the card is created
 );
 -- Serves GET /flashcards/due (user_id + next_review_date <= today)
 CREATE INDEX IF NOT EXISTS ix_mistake_cards_user_due ON mistake_cards (user_id, next_review_date);

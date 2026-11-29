@@ -2,6 +2,15 @@
 
 from datetime import datetime
 from enum import Enum
+from typing import TYPE_CHECKING
+
+from sqlalchemy.orm import Session
+
+from app.core.errors import AppError
+from app.models import InterviewSession, SpeakingSubmission, WritingSubmission
+
+if TYPE_CHECKING:
+    from app.schemas.flashcards import CardSourceIn
 
 SEPARATOR = " · "
 # A fixed list, not strftime("%b"): the month must be English whatever the server locale is.
@@ -35,3 +44,19 @@ def build_label(
     if kind is SourceKind.INTERVIEW and question is not None:
         parts.append(f"Q{question}")
     return SEPARATOR.join(parts)
+
+
+_SOURCE_TABLES = {
+    SourceKind.INTERVIEW: InterviewSession,
+    SourceKind.WRITING: WritingSubmission,
+    SourceKind.SPEAKING: SpeakingSubmission,
+}
+
+
+def resolve_source_label(db: Session, profile_id: int, source: "CardSourceIn") -> str:
+    """Check the source belongs to this profile and build its label; 422 SOURCE_NOT_FOUND otherwise."""
+    row = db.get(_SOURCE_TABLES[source.kind], source.id)
+    if row is None or row.user_id != profile_id:
+        raise AppError(422, "SOURCE_NOT_FOUND", "The session or submission for this card was not found.")
+    task_type = row.task_type if source.kind is SourceKind.WRITING else None
+    return build_label(source.kind, row.created_at, task_type=task_type, question=source.question)

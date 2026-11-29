@@ -21,5 +21,10 @@ class MistakeCard(Base):
     interval_days: Mapped[int | None] = mapped_column(Integer, server_default="1")
     next_review_date: Mapped[date | None] = mapped_column(Date, server_default=text("CURRENT_DATE"))
     created_at: Mapped[datetime | None] = mapped_column(server_default=func.current_timestamp())
+    # Where the card was saved from (see app/services/card_sources.py); all NULL for older cards.
+    source_kind: Mapped[str | None] = mapped_column(String(20))  # INTERVIEW, WRITING, SPEAKING
+    source_id: Mapped[int | None] = mapped_column(Integer)
+    source_question: Mapped[int | None] = mapped_column(Integer)
+    source_label: Mapped[str | None] = mapped_column(String(100))
 
     __table_args__ = (Index("ix_mistake_cards_user_due", "user_id", "next_review_date"),)
