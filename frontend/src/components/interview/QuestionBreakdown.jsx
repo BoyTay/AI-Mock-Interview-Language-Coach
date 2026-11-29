@@ -66,7 +66,8 @@ export default function QuestionBreakdown({ sessionId, questions }) {
     if (status === 'saving' || status === 'saved') return
     setSaves((s) => ({ ...s, [question.number]: 'saving' }))
     try {
-      await createFlashcard(conceptCard(question))
+      const source = { kind: 'INTERVIEW', id: sessionId, question: question.number }
+      await createFlashcard({ ...conceptCard(question), source })
       setSaves((s) => ({ ...s, [question.number]: 'saved' }))
     } catch {
       setSaves((s) => ({ ...s, [question.number]: 'error' }))
@@ -138,6 +139,24 @@ export default function QuestionBreakdown({ sessionId, questions }) {
                 </div>
 
                 {q.turns.length > 1 && <FollowUps sessionId={sessionId} turns={q.turns.slice(1)} />}
+
+                {q.mistake_card && (
+                  <div
+                    role="note"
+                    aria-label="AI suggests a card"
+                    className="flex flex-col gap-1.5 rounded-[10px] border border-indigo-500/30 bg-indigo-500/[.06] px-4 py-3"
+                  >
+                    <span className="text-xs font-semibold text-indigo-300">AI suggests a card</span>
+                    <span className="text-[13px] leading-[1.5] text-slate-200">
+                      {q.mistake_card.front}
+                      <span aria-hidden="true" className="px-2 text-slate-500">
+                        →
+                      </span>
+                      <span className="sr-only"> answer: </span>
+                      {q.mistake_card.back}
+                    </span>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs text-slate-400">

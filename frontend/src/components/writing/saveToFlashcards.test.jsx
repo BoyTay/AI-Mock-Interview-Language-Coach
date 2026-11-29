@@ -26,7 +26,7 @@ beforeEach(() => {
 
 test('a vocabulary card shows the basic word, both levels and the example', async () => {
   const user = userEvent.setup()
-  render(<FeedbackTabs segments={[]} vocab={vocab} />)
+  render(<FeedbackTabs segments={[]} vocab={vocab} submissionId={42} />)
   await openVocab(user)
 
   expect(screen.getByText('good')).toBeInTheDocument()
@@ -37,7 +37,7 @@ test('a vocabulary card shows the basic word, both levels and the example', asyn
 
 test('saving a vocabulary card sends a VOCABULARY card and then shows it as saved', async () => {
   const user = userEvent.setup()
-  render(<FeedbackTabs segments={[]} vocab={vocab} />)
+  render(<FeedbackTabs segments={[]} vocab={vocab} submissionId={42} />)
   await openVocab(user)
 
   await user.click(screen.getAllByRole('button', { name: '+ Save to Flashcards' })[0])
@@ -47,6 +47,7 @@ test('saving a vocabulary card sends a VOCABULARY card and then shows it as save
     front_content: 'good',
     back_content: 'C1: superb\nC2: exemplary',
     explanation: 'An exemplary result.',
+    source: { kind: 'WRITING', id: 42 },
   })
   const saved = await screen.findByRole('button', { name: 'Saved to Flashcards' })
   expect(saved).toBeDisabled()
@@ -55,7 +56,7 @@ test('saving a vocabulary card sends a VOCABULARY card and then shows it as save
 
 test('a saved card cannot be saved again', async () => {
   const user = userEvent.setup()
-  render(<FeedbackTabs segments={[]} vocab={vocab} />)
+  render(<FeedbackTabs segments={[]} vocab={vocab} submissionId={42} />)
   await openVocab(user)
   await user.click(screen.getAllByRole('button', { name: '+ Save to Flashcards' })[0])
   await screen.findByRole('button', { name: 'Saved to Flashcards' })
@@ -69,7 +70,7 @@ test('while saving the button shows progress and a second click does nothing', a
   let finish
   createFlashcard.mockReturnValue(new Promise((resolve) => (finish = resolve)))
   const user = userEvent.setup()
-  render(<FeedbackTabs segments={[]} vocab={vocab} />)
+  render(<FeedbackTabs segments={[]} vocab={vocab} submissionId={42} />)
   await openVocab(user)
 
   await user.click(screen.getAllByRole('button', { name: '+ Save to Flashcards' })[0])
@@ -85,7 +86,7 @@ test('while saving the button shows progress and a second click does nothing', a
 test('a failed save says so and can be retried', async () => {
   createFlashcard.mockRejectedValueOnce(new Error('down'))
   const user = userEvent.setup()
-  render(<FeedbackTabs segments={[]} vocab={vocab} />)
+  render(<FeedbackTabs segments={[]} vocab={vocab} submissionId={42} />)
   await openVocab(user)
   await user.click(screen.getAllByRole('button', { name: '+ Save to Flashcards' })[0])
 
@@ -99,7 +100,7 @@ test('a failed save says so and can be retried', async () => {
 
 test('the grammar explanation panel saves the selected mistake as a GRAMMAR_ERROR card', async () => {
   const user = userEvent.setup()
-  render(<FeedbackTabs segments={segments} vocab={[]} />)
+  render(<FeedbackTabs segments={segments} vocab={[]} submissionId={42} />)
 
   await user.click(panel().getByRole('button', { name: '+ Save to Flashcards' }))
 
@@ -108,13 +109,24 @@ test('the grammar explanation panel saves the selected mistake as a GRAMMAR_ERRO
     front_content: 'He go home.',
     back_content: 'He goes home.',
     explanation: 'Subject-verb: Add -es.',
+    source: { kind: 'WRITING', id: 42 },
   })
   expect(await panel().findByRole('button', { name: 'Saved to Flashcards' })).toBeDisabled()
 })
 
-test('each mistake remembers its own saved state when you switch between them', async () => {
+test('without a submission id the card is sent without a source', async () => {
   const user = userEvent.setup()
   render(<FeedbackTabs segments={segments} vocab={[]} />)
+
+  await user.click(panel().getByRole('button', { name: '+ Save to Flashcards' }))
+
+  expect(createFlashcard).toHaveBeenCalledTimes(1)
+  expect(createFlashcard.mock.calls[0][0]).not.toHaveProperty('source')
+})
+
+test('each mistake remembers its own saved state when you switch between them', async () => {
+  const user = userEvent.setup()
+  render(<FeedbackTabs segments={segments} vocab={[]} submissionId={42} />)
   await user.click(panel().getByRole('button', { name: '+ Save to Flashcards' }))
   await panel().findByRole('button', { name: 'Saved to Flashcards' })
 
@@ -128,7 +140,7 @@ test('each mistake remembers its own saved state when you switch between them', 
 
 test('saved state survives switching tabs', async () => {
   const user = userEvent.setup()
-  render(<FeedbackTabs segments={segments} vocab={vocab} />)
+  render(<FeedbackTabs segments={segments} vocab={vocab} submissionId={42} />)
   await user.click(panel().getByRole('button', { name: '+ Save to Flashcards' }))
   await panel().findByRole('button', { name: 'Saved to Flashcards' })
 
