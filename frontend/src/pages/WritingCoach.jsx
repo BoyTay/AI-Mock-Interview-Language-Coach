@@ -61,7 +61,13 @@ function WritingSession({ task, onTaskChange }) {
           {grading ? (
             <>
               <BandSummary overall={grading.overall} criteria={grading.criteria} />
-              <FeedbackTabs key={grading.id} segments={grading.segments} unplaced={grading.unplaced} vocab={grading.vocab} />
+              <FeedbackTabs
+                key={grading.id}
+                segments={grading.segments}
+                unplaced={grading.unplaced}
+                vocab={grading.vocab}
+                submissionId={grading.id}
+              />
             </>
           ) : (
             <GradingPlaceholder />

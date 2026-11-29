@@ -153,7 +153,7 @@ function Result({ result, isPrevious }) {
     if (saves[key] === 'saving' || saves[key] === 'saved') return
     setStatus(key, 'saving')
     try {
-      await createFlashcard(card)
+      await createFlashcard(result.id == null ? card : { ...card, source: { kind: 'SPEAKING', id: result.id } })
       setStatus(key, 'saved')
     } catch {
       setStatus(key, 'error')

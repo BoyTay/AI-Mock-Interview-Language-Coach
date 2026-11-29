@@ -12,7 +12,8 @@ const tabClass = (on) =>
     on ? 'border-indigo-500 text-slate-50' : 'border-transparent text-slate-400 hover:text-slate-200',
   )
 
-export default function FeedbackTabs({ segments, unplaced = [], vocab }) {
+// submissionId: the writing submission these cards come from; sent as the card's source when known.
+export default function FeedbackTabs({ segments, unplaced = [], vocab, submissionId }) {
   const [tab, setTab] = useState('errors')
   // Save progress lives here so it survives switching tabs. key -> 'saving' | 'saved' | 'error'
   const [saves, setSaves] = useState({})
@@ -22,7 +23,7 @@ export default function FeedbackTabs({ segments, unplaced = [], vocab }) {
     if (saves[key] === 'saving' || saves[key] === 'saved') return
     setStatus(key, 'saving')
     try {
-      await createFlashcard(card)
+      await createFlashcard(submissionId == null ? card : { ...card, source: { kind: 'WRITING', id: submissionId } })
       setStatus(key, 'saved')
     } catch {
       setStatus(key, 'error')

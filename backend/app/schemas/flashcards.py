@@ -3,8 +3,9 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, StrictInt, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, Field, StrictInt, StringConstraints, model_validator
 
+from app.services.card_sources import SourceKind
 from app.services.sm2_scheduler import GRADES
 
 MAX_SIDE_CHARS = 1000
@@ -32,11 +33,28 @@ Side = Annotated[
 Explanation = Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_EXPLANATION_CHARS)]
 
 
+class CardSourceIn(BaseModel):
+    """The session or submission a card is saved from; `question` is the report's question number."""
+
+    kind: SourceKind
+    id: int = Field(ge=1)
+    question: int | None = Field(None, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def _question_only_for_interviews(self) -> "CardSourceIn":
+        if self.kind is SourceKind.INTERVIEW and self.question is None:
+            raise ValueError("question is required for an INTERVIEW source")
+        if self.kind is not SourceKind.INTERVIEW and self.question is not None:
+            raise ValueError("question is only allowed for an INTERVIEW source")
+        return self
+
+
 class FlashcardCreate(BaseModel):
     source_type: CardSource
     front_content: Side
     back_content: Side
     explanation: Explanation | None = None
+    source: CardSourceIn | None = None
 
 
 class FlashcardUpdate(BaseModel):
@@ -75,6 +93,7 @@ class FlashcardOut(BaseModel):
     repetition_count: int
     interval_days: int
     next_intervals: NextIntervals
+    source_label: str | None  # e.g. "IELTS Task 2 · Oct 18"; None for cards saved without a source
 
 
 class DueFlashcards(BaseModel):

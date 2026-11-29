@@ -17,6 +17,7 @@ from app.schemas.flashcards import (
     NextIntervals,
     ReviewRequest,
 )
+from app.services.card_sources import resolve_source_label
 from app.services.sm2_scheduler import preview_intervals, review, state_from_card
 from app.services.streak import touch_streak
 
@@ -41,6 +42,7 @@ def to_card_out(card: MistakeCard) -> FlashcardOut:
         repetition_count=state.repetition_count,
         interval_days=state.interval_days,
         next_intervals=NextIntervals(**preview_intervals(state)),
+        source_label=card.source_label,
     )
 
 
@@ -92,6 +94,8 @@ def create_flashcard(
     payload: FlashcardCreate, response: Response, db: Session = Depends(get_db)
 ) -> FlashcardOut:
     profile = get_default_profile(db)
+    # Checked before the duplicate lookup, so a bad source is refused even for a card that exists.
+    label = resolve_source_label(db, profile.id, payload.source) if payload.source else None
     existing = db.scalars(
         select(MistakeCard).where(
             MistakeCard.user_id == profile.id,
@@ -101,7 +105,7 @@ def create_flashcard(
         )
     ).first()
     if existing is not None:
-        # Saving the same card twice is not an error: hand back the one already there.
+        # Saving the same card twice is not an error: hand back the one already there, first source kept.
         response.status_code = 200
         return to_card_out(existing)
 
@@ -112,6 +116,11 @@ def create_flashcard(
         back_content=payload.back_content,
         explanation=payload.explanation or None,
     )
+    if payload.source:
+        card.source_kind = payload.source.kind.value
+        card.source_id = payload.source.id
+        card.source_question = payload.source.question
+        card.source_label = label
     db.add(card)
     db.commit()
     db.refresh(card)

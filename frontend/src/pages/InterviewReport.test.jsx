@@ -288,6 +288,7 @@ test('adding to flashcards saves the AI card as a TECH_CONCEPT card and then sho
     front_content: 'Cost of an index?',
     back_content: 'Slower writes.',
     explanation: 'Thiếu chi phí ghi.',
+    source: { kind: 'INTERVIEW', id: 7, question: 2 },
   })
   const saved = await screen.findByRole('button', { name: 'Added to Flashcards' })
   expect(saved).toBeDisabled()
@@ -300,8 +301,28 @@ test('a question without an AI card still offers a card made from the question a
   await user.click(screen.getByRole('button', { name: 'Add to Mistake Flashcards' }))
 
   expect(createFlashcard).toHaveBeenCalledWith(
-    expect.objectContaining({ front_content: 'What is a design pattern?', back_content: 'A named, reusable solution.' }),
+    expect.objectContaining({
+      front_content: 'What is a design pattern?',
+      back_content: 'A named, reusable solution.',
+      source: { kind: 'INTERVIEW', id: 7, question: 1 },
+    }),
   )
+})
+
+test('a question with an AI card says the AI suggests it and shows front and back', () => {
+  renderReport({ state: { report: REPORT } })
+
+  const suggestion = screen.getByRole('note', { name: 'AI suggests a card' })
+  expect(suggestion).toHaveTextContent('AI suggests a card')
+  expect(suggestion).toHaveTextContent('Cost of an index?')
+  expect(suggestion).toHaveTextContent('Slower writes.')
+})
+
+test('a question without an AI card shows no suggestion', async () => {
+  const user = renderReport({ state: { report: REPORT } })
+  await user.click(headers()[0])
+
+  expect(screen.queryByRole('note', { name: 'AI suggests a card' })).not.toBeInTheDocument()
 })
 
 test('a failed save can be tried again', async () => {

@@ -176,7 +176,7 @@ describe('GradingPanel transcript tab', () => {
     render(<GradingPanel phase="result" result={RESULT} />)
     const region = screen.getByRole('region', { name: 'Mark details' })
     await user.click(within(region).getByRole('button', { name: '+ Save to Flashcards' }))
-    expect(createFlashcard).toHaveBeenCalledWith(pronunciationCard(RESULT.marks[1]))
+    expect(createFlashcard).toHaveBeenCalledWith({ ...pronunciationCard(RESULT.marks[1]), source: { kind: 'SPEAKING', id: 's1' } })
     expect(await within(region).findByRole('button', { name: 'Saved to Flashcards' })).toBeDisabled()
   })
 })
@@ -211,7 +211,7 @@ describe('GradingPanel mistakes tab', () => {
     const user = await openMistakes()
     const row = screen.getByText('ISH-oo').closest('li')
     await user.click(within(row).getByRole('button', { name: '+ Save to Flashcards' }))
-    expect(createFlashcard).toHaveBeenCalledWith(pronunciationCard(RESULT.marks[1]))
+    expect(createFlashcard).toHaveBeenCalledWith({ ...pronunciationCard(RESULT.marks[1]), source: { kind: 'SPEAKING', id: 's1' } })
     expect(await within(row).findByRole('button', { name: 'Saved to Flashcards' })).toBeInTheDocument()
   })
 
@@ -223,6 +223,7 @@ describe('GradingPanel mistakes tab', () => {
       front_content: 'the tests is',
       back_content: 'the tests are',
       explanation: 'Tests is plural.',
+      source: { kind: 'SPEAKING', id: 's1' },
     })
     await user.click(within(screen.getByText('do a report').closest('li')).getByRole('button', { name: /Save/ }))
     expect(createFlashcard).toHaveBeenLastCalledWith({
@@ -230,6 +231,7 @@ describe('GradingPanel mistakes tab', () => {
       front_content: 'do a report',
       back_content: 'write up a report',
       explanation: 'Sounds natural.',
+      source: { kind: 'SPEAKING', id: 's1' },
     })
   })
 

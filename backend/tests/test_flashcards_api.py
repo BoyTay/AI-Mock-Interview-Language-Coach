@@ -1,10 +1,10 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, insert, select, update
 
-from app.models import MistakeCard, UserProfile
+from app.models import InterviewSession, MistakeCard, SpeakingSubmission, UserProfile, WritingSubmission
 
 URL = "/api/v1/flashcards"
 
@@ -595,3 +595,132 @@ def test_explanation_edit_on_a_card_with_an_identical_twin(client, db_session):
 
     assert response.status_code == 200
     assert snapshot(db_session, card.id)[2] == "Why it is wrong."
+
+
+# --- sources (#32) ---
+
+OCT_18 = datetime(2026, 10, 18, 9, 0)
+
+
+def add_source(db_session, kind: str, *, profile_id=None):
+    user_id = profile_id or default_profile(db_session).id
+    if kind == "WRITING":
+        row = WritingSubmission(
+            user_id=user_id, task_type="IELTS_TASK2", prompt_topic="p", user_essay="e", band_scores={}, created_at=OCT_18
+        )
+    elif kind == "SPEAKING":
+        row = SpeakingSubmission(
+            user_id=user_id, prompt_text="p", transcript="t", duration_seconds=60, words_per_minute=120,
+            overall_band=6.5, band_scores={}, summary="s", marks=[], grammar_corrections=[],
+            vocabulary_upgrades=[], prompt_version="v1", created_at=OCT_18,
+        )
+    else:
+        row = InterviewSession(user_id=user_id, session_type="TECH_INTERVIEW", question_plan=[], created_at=OCT_18)
+    db_session.add(row)
+    db_session.commit()
+    return row
+
+
+def test_card_from_writing_gets_its_label(client, db_session):
+    writing = add_source(db_session, "WRITING")
+
+    response = client.post(URL, json=grammar(source={"kind": "WRITING", "id": writing.id}))
+
+    assert response.status_code == 201
+    assert response.json()["source_label"] == "IELTS Task 2 · Oct 18"
+    row = db_session.get(MistakeCard, response.json()["id"])
+    assert (row.source_kind, row.source_id, row.source_question) == ("WRITING", writing.id, None)
+    assert row.source_label == "IELTS Task 2 · Oct 18"
+
+
+def test_card_from_speaking_gets_its_label(client, db_session):
+    speaking = add_source(db_session, "SPEAKING")
+
+    response = client.post(URL, json=grammar(source={"kind": "SPEAKING", "id": speaking.id}))
+
+    assert response.status_code == 201
+    assert response.json()["source_label"] == "Speaking · Oct 18"
+
+
+def test_card_from_interview_gets_its_label(client, db_session):
+    session = add_source(db_session, "INTERVIEW")
+
+    response = client.post(
+        URL, json=grammar(source_type="TECH_CONCEPT", source={"kind": "INTERVIEW", "id": session.id, "question": 3})
+    )
+
+    assert response.status_code == 201
+    assert response.json()["source_label"] == "Mock Interview · Oct 18 · Q3"
+    row = db_session.get(MistakeCard, response.json()["id"])
+    assert (row.source_kind, row.source_id, row.source_question) == ("INTERVIEW", session.id, 3)
+
+
+@pytest.mark.parametrize("kind", ["WRITING", "SPEAKING", "INTERVIEW"])
+def test_unknown_source_is_rejected(client, db_session, kind):
+    source = {"kind": kind, "id": 9999, **({"question": 1} if kind == "INTERVIEW" else {})}
+
+    response = client.post(URL, json=grammar(source=source))
+
+    assert response.status_code == 422
+    assert response.json()["error"] == {
+        "code": "SOURCE_NOT_FOUND",
+        "message": "The session or submission for this card was not found.",
+    }
+    assert card_count(db_session) == 0
+
+
+def test_source_of_another_profile_is_rejected(client, db_session):
+    theirs = add_source(db_session, "WRITING", profile_id=other_profile(db_session).id)
+
+    response = client.post(URL, json=grammar(source={"kind": "WRITING", "id": theirs.id}))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "SOURCE_NOT_FOUND"
+    assert card_count(db_session) == 0
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"kind": "INTERVIEW", "id": 1},
+        {"kind": "WRITING", "id": 1, "question": 2},
+        {"kind": "SPEAKING", "id": 1, "question": 1},
+        {"kind": "INTERVIEW", "id": 1, "question": 0},
+        {"kind": "INTERVIEW", "id": 1, "question": 51},
+        {"kind": "QUIZ", "id": 1},
+        {"kind": "WRITING", "id": 0},
+    ],
+)
+def test_source_question_rules(client, db_session, source):
+    add_source(db_session, "WRITING")
+    add_source(db_session, "SPEAKING")
+    add_source(db_session, "INTERVIEW")
+
+    response = client.post(URL, json=grammar(source=source))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert card_count(db_session) == 0
+
+
+def test_duplicate_keeps_the_first_source(client, db_session):
+    writing = add_source(db_session, "WRITING")
+    speaking = add_source(db_session, "SPEAKING")
+
+    first = client.post(URL, json=grammar(source={"kind": "WRITING", "id": writing.id}))
+    second = client.post(URL, json=grammar(source={"kind": "SPEAKING", "id": speaking.id}))
+
+    assert second.status_code == 200
+    assert second.json()["id"] == first.json()["id"]
+    assert second.json()["source_label"] == "IELTS Task 2 · Oct 18"
+    db_session.expire_all()
+    assert db_session.get(MistakeCard, first.json()["id"]).source_kind == "WRITING"
+
+
+def test_card_without_source_has_null_label(client, db_session):
+    created = client.post(URL, json=grammar())
+
+    assert created.status_code == 201
+    assert created.json()["source_label"] is None
+    assert client.get(URL).json()["cards"][0]["source_label"] is None
+    assert client.get(f"{URL}/due").json()["cards"][0]["source_label"] is None
