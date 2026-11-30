@@ -57,6 +57,16 @@ test('shows loading then card 1 of 2 with rating locked', async () => {
   for (const name of RATINGS) expect(rating(name)).toBeDisabled()
 })
 
+test('the next card mounts face-up, so its answer never shows during the flip back', async () => {
+  const user = userEvent.setup()
+  await renderReady()
+  await user.click(card())
+  const first = card()
+  await user.click(rating('Good'))
+  await screen.findByText('Card 2 of 2 due today')
+  expect(card()).not.toBe(first)
+})
+
 test('rating with the mouse sends the grade and moves on', async () => {
   const user = userEvent.setup()
   await renderReady()

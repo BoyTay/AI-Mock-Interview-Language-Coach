@@ -91,7 +91,9 @@ export default function Flashcards() {
           />
         ) : (
           <div className="flex flex-col gap-6">
-            <FlipCard ref={cardRef} card={s.card} flipped={s.flipped} onFlip={s.flip} />
+            {/* A new key per move mounts the next card face-up: no flip-back animation showing its answer,
+                and its scroll areas start at the top. */}
+            <FlipCard key={s.step} ref={cardRef} card={s.card} flipped={s.flipped} onFlip={s.flip} />
             <RatingButtons
               disabled={!s.flipped}
               intervals={s.card.next_intervals}

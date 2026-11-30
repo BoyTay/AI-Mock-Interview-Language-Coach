@@ -52,10 +52,14 @@ export function useReviewSession({ limit = 20 } = {}) {
   const [rateError, setRateError] = useState(null)
   const sendingRef = useRef(false) // blocks a second rate in the same tick, before state updates land
   const loadId = useRef(0) // results from an older load or batch are dropped
+  // Moves so far, bumped at once on each move: a rate from a render before the move (a key
+  // handler that has not re-rendered yet) sees an older step and is dropped, so it cannot rate the next card.
+  const stepRef = useRef(0)
 
   const reload = useCallback(async () => {
     const id = ++loadId.current
     sendingRef.current = false
+    stepRef.current = 0
     setSession(LOADING)
     setFlipped(false)
     setSending(false)
@@ -84,6 +88,7 @@ export function useReviewSession({ limit = 20 } = {}) {
   }, [reload])
 
   const move = (name, outcome) => {
+    stepRef.current += 1
     setSession((s) => advance(s, name, outcome))
     setFlipped(false)
     setRateError(null)
@@ -91,6 +96,7 @@ export function useReviewSession({ limit = 20 } = {}) {
 
   const rate = async (name) => {
     if (session.status !== 'reviewing' || !flipped || sendingRef.current) return
+    if (session.step !== stepRef.current) return
     const entry = session.queue[0]
     if (entry.repeat) {
       move(name, 'rated')

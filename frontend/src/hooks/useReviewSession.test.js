@@ -198,3 +198,17 @@ test('reload starts a fresh session', async () => {
   expect(result.current.againCount).toBe(0)
   expect(result.current.card.id).toBe(1)
 })
+
+test('a rate from a render before the move cannot rate the next card', async () => {
+  const { result } = await setup()
+  act(() => result.current.flip())
+  const staleRate = result.current.rate // a key handler still holding the render where card 1 was flipped
+  await act(() => result.current.rate('good'))
+  expect(result.current.card.id).toBe(2)
+
+  await act(() => staleRate('again'))
+  expect(reviewFlashcard).toHaveBeenCalledTimes(1)
+  expect(result.current.card.id).toBe(2)
+  expect(result.current.cleared).toBe(1)
+  expect(result.current.againCount).toBe(0)
+})
