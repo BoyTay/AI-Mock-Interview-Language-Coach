@@ -1,36 +1,53 @@
 import { cn } from '@/lib/utils'
+import { RATING_ORDER, formatInterval } from '@/utils/flashcardView'
 
-// Hints are fixed for now; real intervals come with the SM-2 scheduler.
-const RATINGS = [
-  { name: 'Again', hint: '<10m', style: 'border-rose-500/50 text-rose-400 enabled:hover:bg-rose-500/[.14]' },
-  { name: 'Hard', hint: '1d', style: 'border-amber-500/50 text-amber-400 enabled:hover:bg-amber-500/[.14]' },
-  { name: 'Good', hint: '3d', style: 'border-indigo-500/60 text-indigo-300 enabled:hover:bg-indigo-500/20' },
-  { name: 'Easy', hint: '7d', style: 'border-emerald-500/50 text-emerald-400 enabled:hover:bg-emerald-500/[.14]' },
-]
+const RATINGS = {
+  again: { label: 'Again', style: 'border-rose-500/50 text-rose-400 enabled:hover:bg-rose-500/[.14]' },
+  hard: { label: 'Hard', style: 'border-amber-500/50 text-amber-400 enabled:hover:bg-amber-500/[.14]' },
+  good: { label: 'Good', style: 'border-indigo-500/60 text-indigo-300 enabled:hover:bg-indigo-500/20' },
+  easy: { label: 'Easy', style: 'border-emerald-500/50 text-emerald-400 enabled:hover:bg-emerald-500/[.14]' },
+}
 
-export default function RatingButtons({ disabled, onRate }) {
+function prompt(disabled, repeat) {
+  if (disabled) return 'Flip the card to rate your recall'
+  if (repeat) return 'Practice round: already scheduled for tomorrow'
+  return 'How well did you remember it?'
+}
+
+// intervals are the server's days per button; a repeated card is already scheduled, so it shows none.
+export default function RatingButtons({ disabled, intervals, repeat, sending, error, onRate }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="text-center text-[13px] text-slate-400">
-        {disabled ? 'Flip the card to rate your recall' : 'How well did you remember it?'}
-      </span>
+      <span className="text-center text-[13px] text-slate-400">{prompt(disabled, repeat)}</span>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))' }}>
-        {RATINGS.map((r) => (
+        {RATING_ORDER.map((name) => (
           <button
-            key={r.name}
+            key={name}
             type="button"
-            disabled={disabled}
-            onClick={onRate}
+            disabled={disabled || sending}
+            onClick={() => onRate(name)}
             className={cn(
               'flex h-[68px] flex-col items-center justify-center gap-1 rounded-xl border bg-slate-900 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-40',
-              r.style,
+              RATINGS[name].style,
             )}
           >
-            {r.name}
-            <span className="font-mono text-xs font-medium">{r.hint}</span>
+            {RATINGS[name].label}
+            {/* The space keeps the accessible name "Again 1d"; flex layout hides it on screen. */}
+            {!repeat && intervals && (
+              <>
+                {' '}
+                <span className="font-mono text-xs font-medium">{formatInterval(intervals[name])}</span>
+              </>
+            )}
           </button>
         ))}
       </div>
+      {error && (
+        <p role="alert" className="m-0 text-center text-[13px] text-rose-400">
+          {error}
+        </p>
+      )}
+      <span className="text-center font-mono text-xs text-slate-500">Space to flip · 1–4 to rate</span>
     </div>
   )
 }
