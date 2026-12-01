@@ -2,9 +2,9 @@
 
 activity_days records each day the user practised, so the dashboard can show which of the last 7 days
 were active. It is backfilled from finished tech interviews, Writing and Speaking submissions and each
-profile's last_active_date (past flashcard reviews were never logged). streak_days is then raised, never
-lowered, to the run of consecutive backfilled days ending on last_active_date: finished interviews did not
-count toward the streak before this change.
+profile's last_active_date (past flashcard reviews were never logged). last_active_date and streak_days are
+then brought in line with those days; a streak still running is never shortened. Finished interviews did not
+count toward the streak before this change (see repaired_streak).
 
 Also adds (user_id, created_at) indexes for the dashboard queries. IF NOT EXISTS / ON CONFLICT keep this
 safe on a database built from an init_db.sql that already has them.
@@ -46,6 +46,21 @@ def streak_run(days: set[date], last: date) -> int:
     return run
 
 
+def repaired_streak(days: set[date], last_active: date, stored: int) -> tuple[date, int]:
+    """(last_active_date, streak_days) once backfilled interview days are counted; a running streak never shrinks.
+
+    Interview days after last_active (they never touched the streak) move the last active day forward. If
+    they join on without a gap, they extend the stored streak, which may include review-only days that are
+    not in `days`; after a gap the stored streak was already broken, so the backfilled run is all that counts.
+    """
+    last = max(days | {last_active})
+    run = streak_run(days, last)
+    if last == last_active:
+        return last, max(stored, run)
+    reaches_back = last - timedelta(days=run - 1) <= last_active
+    return last, max(run, stored + (last - last_active).days) if reaches_back else run
+
+
 def upgrade() -> None:
     op.execute(
         """CREATE TABLE IF NOT EXISTS activity_days (
@@ -62,13 +77,13 @@ def upgrade() -> None:
     if context.is_offline_mode():
         return  # the streak repair reads rows, which an offline SQL script cannot do
     bind = op.get_bind()
-    profiles = bind.execute(sa.text("SELECT id, last_active_date FROM user_profiles WHERE last_active_date IS NOT NULL"))
-    for profile_id, last in profiles.all():
+    profiles = bind.execute(sa.text("SELECT id, last_active_date, streak_days FROM user_profiles WHERE last_active_date IS NOT NULL"))
+    for profile_id, last_active, stored in profiles.all():
         days = set(bind.execute(sa.text("SELECT day FROM activity_days WHERE user_id = :id"), {"id": profile_id}).scalars())
-        run = streak_run(days, last)
+        last, streak = repaired_streak(days, last_active, stored or 0)
         bind.execute(
-            sa.text("UPDATE user_profiles SET streak_days = GREATEST(COALESCE(streak_days, 0), :run) WHERE id = :id"),
-            {"run": run, "id": profile_id},
+            sa.text("UPDATE user_profiles SET last_active_date = :last, streak_days = :streak WHERE id = :id"),
+            {"last": last, "streak": streak, "id": profile_id},
         )
 
 

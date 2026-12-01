@@ -74,6 +74,8 @@ def test_radar_skips_malformed_reports():
         {"questions": [{"category": "SQL"}]},
         {"questions": [{"category": "SQL", "score": "x", "communication_score": None}]},
         {"questions": ["not a dict"]},
+        {"questions": [{"category": ["SQL"], "score": 50, "communication_score": None}]},
+        {"questions": [{"category": {"x": 1}, "score": 50, "communication_score": None}]},
     ]
     broken_english = [("WRITING", {}), ("SPEAKING", {"fluency": "x"}), ("WRITING", None)]
     assert radar_values(malformed + [VALID_REPORT], broken_english + [WRITING, SPEAKING]) == radar_values(
@@ -341,3 +343,12 @@ def test_only_this_profiles_completed_tech_interviews_count(db_session):
     assert stats.radar.current == [None] * 5
     assert stats.weekly.tech == [None] * 8 and stats.weekly.english == [None] * 8
     assert stats.recent == []
+
+
+def test_weekly_skips_a_week_whose_writing_bands_are_all_null(db_session):
+    undated_band = writing(db_session, datetime(2026, 11, 30, 9, 0), 6.0)
+    db_session.execute(update(WritingSubmission).where(WritingSubmission.id == undated_band.id).values(overall_band=None))
+    db_session.commit()
+
+    stats = collect_stats(db_session, me(db_session), TODAY)
+    assert stats.weekly.english == [None] * 8

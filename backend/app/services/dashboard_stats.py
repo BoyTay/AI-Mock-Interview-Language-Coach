@@ -82,7 +82,8 @@ def radar_values(reports: list[dict | None], english: list[tuple[str, dict | Non
         for q in questions if isinstance(questions, list) else []:
             if not isinstance(q, dict):
                 continue
-            axis = CATEGORY_AXIS.get(q.get("category"))
+            category = q.get("category")
+            axis = CATEGORY_AXIS.get(category) if isinstance(category, str) else None
             score = _number(q.get("score"))
             if axis is not None and score is not None:
                 axes[axis].append(score)
@@ -246,8 +247,11 @@ def _weekly(db: Session, profile: UserProfile, today: date) -> Weekly:
     writing = by_week(WritingSubmission, WritingSubmission.overall_band, (WritingSubmission.user_id == profile.id,))
     return Weekly(
         weeks=[(first_monday + timedelta(weeks=n)).isoformat() for n in range(WEEKS)],
-        tech=fill_weeks([(w, float(avg)) for w, avg in tech], first_monday, WEEKS),
-        english=fill_weeks([(w, float(avg) * 100 / BAND_MAX) for w, avg in writing], first_monday, WEEKS),
+        # AVG is NULL for a week whose values are all NULL (hand-edited rows); fill_weeks leaves it empty.
+        tech=fill_weeks([(w, None if avg is None else float(avg)) for w, avg in tech], first_monday, WEEKS),
+        english=fill_weeks(
+            [(w, None if avg is None else float(avg) * 100 / BAND_MAX) for w, avg in writing], first_monday, WEEKS
+        ),
     )
 
 
