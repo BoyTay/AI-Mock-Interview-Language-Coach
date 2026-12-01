@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.routes_profile import get_default_profile
@@ -18,6 +18,7 @@ from app.schemas.flashcards import (
     ReviewRequest,
 )
 from app.services.card_sources import resolve_source_label
+from app.services.flashcard_queries import is_due as _is_due
 from app.services.sm2_scheduler import preview_intervals, review, state_from_card
 from app.services.streak import touch_streak
 
@@ -51,11 +52,6 @@ def get_own_card(db: Session, profile: UserProfile, card_id: int) -> MistakeCard
     if card is None or card.user_id != profile.id:
         raise AppError(404, "NOT_FOUND", "Card not found")
     return card
-
-
-def _is_due(today: date):
-    # A NULL date only comes from hand-edited rows: treat it as due rather than hide the card.
-    return or_(MistakeCard.next_review_date <= today, MistakeCard.next_review_date.is_(None))
 
 
 @router.get("/due", response_model=DueFlashcards)
