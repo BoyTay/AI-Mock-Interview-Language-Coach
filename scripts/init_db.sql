@@ -98,6 +98,18 @@ CREATE TABLE IF NOT EXISTS speaking_submissions (
 );
 CREATE INDEX IF NOT EXISTS ix_speaking_submissions_user_id ON speaking_submissions (user_id);
 
+-- Dashboard queries filter by user and order or group by date (migration 0008)
+CREATE INDEX IF NOT EXISTS ix_interview_sessions_user_created ON interview_sessions (user_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_writing_submissions_user_created ON writing_submissions (user_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_speaking_submissions_user_created ON speaking_submissions (user_id, created_at);
+
+-- Days the user practised, for the streak bars (migration 0008)
+CREATE TABLE IF NOT EXISTS activity_days (
+    user_id INT NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+    day DATE NOT NULL,
+    PRIMARY KEY (user_id, day)
+);
+
 -- 6. Mistake flashcards (SM-2)
 CREATE TABLE IF NOT EXISTS mistake_cards (
     id SERIAL PRIMARY KEY,
