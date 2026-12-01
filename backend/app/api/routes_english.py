@@ -125,7 +125,7 @@ def evaluate_writing(
         upgraded_vocab=[v.model_dump() for v in evaluation.upgraded_vocabulary],
     )
     db.add(submission)
-    touch_streak(profile, date.today())
+    touch_streak(db, profile, date.today())
     db.commit()
     db.refresh(submission)
     return to_out(db, submission)
@@ -267,7 +267,7 @@ def _submit_speaking(
             prompt_version=speaking_prompts.SPEAKING_PROMPT_VERSION,
         )
         db.add(submission)
-        touch_streak(profile, date.today())
+        touch_streak(db, profile, date.today())
         db.commit()
     except Exception:
         db.rollback()

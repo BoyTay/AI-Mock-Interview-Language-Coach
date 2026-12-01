@@ -202,7 +202,7 @@ def review_flashcard(card_id: int, payload: ReviewRequest, db: Session = Depends
         db.rollback()
         raise _not_due()
 
-    touch_streak(profile, today)
+    touch_streak(db, profile, today)
     db.commit()
     db.refresh(card)
     return to_card_out(card)

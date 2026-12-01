@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from app.services import interview_policy, interview_report
 from app.services.ai_interviewer import Turn
 from app.services.audio_store import GEMINI_MIME_TYPES, AudioStore
 from app.services.english_coach import Audio
+from app.services.streak import touch_streak
 
 SESSION_TYPE = "TECH_INTERVIEW"
 COMPLETED = "COMPLETED"
@@ -305,6 +307,7 @@ def finish_interview(db: Session, profile: UserProfile, writer, session_id: int)
     session.status = COMPLETED
     session.overall_score = Decimal(str(report.overall_score))
     session.feedback_summary = report.model_dump(mode="json")
+    touch_streak(db, profile, date.today())  # a finished mock interview is practice, like Writing or a review
     db.commit()
     return report
 

@@ -400,3 +400,41 @@ def test_an_unknown_session_is_404_for_both_endpoints(client, rag, use_writer):
 
     assert finish(client, 99999).status_code == 404
     assert get_report(client, 99999).status_code == 404
+
+
+# --- finish: streak ---
+
+
+def test_finishing_an_interview_counts_as_activity(client, db_session, rag, use_interviewer, use_writer):
+    from datetime import date
+
+    from app.models import ActivityDay
+
+    use_interviewer(*scored(80))
+    use_writer(synthesis_dict())
+    session_id = run(client, [80])
+
+    assert finish(client, session_id).status_code == 200
+
+    db_session.expire_all()
+    profile = db_session.scalars(select(UserProfile)).one()
+    assert (profile.streak_days, profile.last_active_date) == (1, date.today())
+    assert db_session.get(ActivityDay, (profile.id, date.today())) is not None
+
+
+def test_finishing_twice_does_not_touch_the_streak_again(client, db_session, rag, use_interviewer, use_writer):
+    from datetime import date, timedelta
+
+    use_interviewer(*scored(80))
+    use_writer(synthesis_dict())
+    session_id = run(client, [80])
+    assert finish(client, session_id).status_code == 200
+
+    profile = db_session.scalars(select(UserProfile)).one()
+    profile.streak_days, profile.last_active_date = 7, date.today() - timedelta(days=3)
+    db_session.commit()
+
+    assert finish(client, session_id).status_code == 200
+    db_session.expire_all()
+    profile = db_session.scalars(select(UserProfile)).one()
+    assert (profile.streak_days, profile.last_active_date) == (7, date.today() - timedelta(days=3))
