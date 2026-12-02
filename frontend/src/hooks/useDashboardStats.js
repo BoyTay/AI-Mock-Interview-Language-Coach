@@ -11,6 +11,8 @@ export function useDashboardStats(fetcher = fetchDashboardStats) {
 
   const load = useCallback(async () => {
     const request = ++latest.current
+    // With nothing on screen, a retry goes back to loading so the user sees it running.
+    setState((s) => (s.data == null && s.error ? { data: null, error: null } : s))
     try {
       const data = await fetcher()
       if (request === latest.current) setState({ data, error: null })

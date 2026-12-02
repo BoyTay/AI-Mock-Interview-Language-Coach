@@ -107,3 +107,9 @@ test('chartFloor stays at 40 unless a value is lower', () => {
   expect(chartFloor([null, null])).toBe(40)
   expect(chartFloor([0])).toBe(0)
 })
+
+test('a session without a date shows a dash, not 1970', () => {
+  expect(formatSessionDate(null)).toBe('—')
+  const [row] = toRecentRows([{ kind: 'WRITING', id: 1, title: 'T', topic: 'x', score: 6, scale: 'BAND', created_at: null }])
+  expect(row.date).toBe('—')
+})

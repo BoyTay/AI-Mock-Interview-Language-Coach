@@ -90,7 +90,9 @@ export function toRecentRows(recent) {
   })
 }
 
+// A row whose date is missing shows a dash; new Date(null) would claim Jan 1, 1970.
 export function formatSessionDate(iso) {
+  if (!iso) return NONE
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 

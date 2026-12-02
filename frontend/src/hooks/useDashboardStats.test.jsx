@@ -96,3 +96,13 @@ test('an error after data keeps the data', async () => {
   expect(status()).toHaveTextContent('ready')
   expect(total()).toHaveTextContent('48')
 })
+
+test('retrying after an error shows loading while the request runs', async () => {
+  const user = userEvent.setup()
+  const fetcher = vi.fn().mockRejectedValueOnce(new Error('down')).mockReturnValueOnce(new Promise(() => {}))
+  renderProbe(fetcher)
+  await waitFor(() => expect(status()).toHaveTextContent('error'))
+
+  await user.click(screen.getByRole('button', { name: 'refetch' }))
+  expect(status()).toHaveTextContent('loading')
+})
