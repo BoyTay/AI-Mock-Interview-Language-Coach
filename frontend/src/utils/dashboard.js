@@ -106,3 +106,31 @@ export function chartFloor(values) {
   if (present.length === 0) return 40
   return Math.min(40, Math.floor(Math.min(...present) / 20) * 20)
 }
+
+// Text alternative for one weekly series, measured from its first to its last week with data.
+export function describeSeries(values, weeks) {
+  const first = values.findIndex((v) => v != null)
+  if (first === -1) return `has no scores in the last ${weeks.length} weeks`
+  const last = values.findLastIndex((v) => v != null)
+  if (first === last) return `was ${formatNumber(values[first])} in the week of ${formatWeek(weeks[first])}`
+  return `went from ${formatNumber(values[first])} to ${formatNumber(values[last])} over ${last - first + 1} weeks`
+}
+
+export function describeRadar(labels, current) {
+  const parts = labels.map((label, i) => `${label} ${current[i] == null ? 'no data yet' : formatNumber(current[i])}`)
+  return `Radar chart. ${parts.join(', ')}, out of 100.`
+}
+
+// A missing axis is drawn at 0 so the shape closes, and its label says there is no data.
+export function toRadarData(labels, current, target) {
+  return labels.map((label, i) => ({
+    subject: current[i] == null ? `${label} (no data)` : label,
+    current: current[i] ?? 0,
+    target,
+  }))
+}
+
+// One point per week, labelled by its Monday; null stays null so the line shows a gap.
+export function toLineData(weeks, tech, english) {
+  return weeks.map((week, i) => ({ week: formatWeek(week), tech: tech[i], english: english[i] }))
+}

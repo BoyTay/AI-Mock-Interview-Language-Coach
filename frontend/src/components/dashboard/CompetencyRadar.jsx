@@ -1,9 +1,10 @@
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer } from 'recharts'
 import Card from '@/components/common/Card'
+import { describeRadar, toRadarData } from '@/utils/dashboard'
 
 export default function CompetencyRadar({ labels, current, target }) {
-  const data = labels.map((subject, i) => ({ subject, current: current[i], target }))
-  const alt = `Radar chart. ${labels.map((l, i) => `${l} ${current[i]}`).join(', ')}, out of 100.`
+  const data = toRadarData(labels, current, target)
+  const alt = describeRadar(labels, current)
 
   return (
     <Card className="flex min-w-0 flex-[1_1_360px] flex-col gap-3 p-5">

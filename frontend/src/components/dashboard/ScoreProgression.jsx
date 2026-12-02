@@ -1,12 +1,16 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Card from '@/components/common/Card'
+import { chartFloor, describeSeries, toLineData } from '@/utils/dashboard'
 
 const AXIS = { fill: '#94a3b8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }
 
-export default function ScoreProgression({ tech, english }) {
-  const last = tech.length - 1
-  const alt = `Line chart of weekly scores. Technical interviews went from ${tech[0]} to ${tech[last]} over ${tech.length} weeks. English writing went from ${english[0]} to ${english[last]}.`
-  const data = tech.map((t, i) => ({ week: `W${i + 1}`, tech: t, english: english[i] }))
+// tech and english hold one value per week, null for a week without data (drawn as a gap).
+export default function ScoreProgression({ weeks, tech, english }) {
+  const alt = `Line chart of weekly scores. Technical interviews ${describeSeries(tech, weeks)}. English writing ${describeSeries(english, weeks)}.`
+  const data = toLineData(weeks, tech, english)
+  const floor = chartFloor([...tech, ...english])
+  const ticks = []
+  for (let t = floor; t <= 100; t += 20) ticks.push(t)
 
   return (
     <Card className="flex min-w-0 flex-[1.6_1_460px] flex-col gap-3 p-5">
@@ -31,7 +35,7 @@ export default function ScoreProgression({ tech, english }) {
           <LineChart data={data} margin={{ top: 12, right: 16, bottom: 0, left: -8 }}>
             <CartesianGrid vertical={false} stroke="#1e293b" />
             <XAxis dataKey="week" tick={AXIS} tickLine={false} axisLine={{ stroke: '#334155' }} />
-            <YAxis domain={[40, 100]} ticks={[40, 60, 80, 100]} tick={AXIS} tickLine={false} axisLine={false} />
+            <YAxis domain={[floor, 100]} ticks={ticks} tick={AXIS} tickLine={false} axisLine={false} />
             <Tooltip
               contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8, fontSize: 12 }}
               labelStyle={{ color: '#cbd5e1' }}

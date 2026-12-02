@@ -12,7 +12,7 @@ export default function Dashboard() {
       <MetricCards />
       <section aria-label="Progress charts" className="flex flex-wrap gap-4">
         <CompetencyRadar labels={radar.labels} current={radar.current} target={radar.target} />
-        <ScoreProgression tech={weekly.tech} english={weekly.english} />
+        <ScoreProgression weeks={weekly.weeks} tech={weekly.tech} english={weekly.english} />
       </section>
       <RecentSessions rows={recentSessions} />
     </div>
