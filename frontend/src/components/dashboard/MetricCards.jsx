@@ -2,11 +2,12 @@ import { Activity, Code, Languages, Layers } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Card from '@/components/common/Card'
 import { cn } from '@/lib/utils'
-import { metrics } from '@/mocks/dashboard'
 
 const ICONS = { sessions: Activity, tech: Code, band: Languages, due: Layers }
+const TREND = { up: 'text-emerald-400', down: 'text-rose-400', flat: 'text-slate-400' }
 
-export default function MetricCards() {
+// metrics: the cards built by toMetrics in utils/dashboard.
+export default function MetricCards({ metrics }) {
   return (
     <section
       aria-label="Key metrics"
@@ -45,7 +46,7 @@ export default function MetricCards() {
                 {m.link.label}
               </Link>
             ) : (
-              <span className="text-xs font-medium text-emerald-400">{m.sub}</span>
+              <span className={cn('text-xs font-medium', TREND[m.trend])}>{m.sub}</span>
             )}
           </Card>
         )

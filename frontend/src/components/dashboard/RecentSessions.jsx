@@ -1,11 +1,43 @@
+import { Link } from 'react-router-dom'
 import Badge from '@/components/common/Badge'
 import Card from '@/components/common/Card'
 import { cn } from '@/lib/utils'
 
-const DOT = { t: 'bg-indigo-400', e: 'bg-sky-400', s: 'bg-violet-400' }
+const DOT = { INTERVIEW: 'bg-indigo-400', WRITING: 'bg-sky-400', SPEAKING: 'bg-violet-400' }
+const ACTION =
+  'inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-700 px-3.5 text-[13px] font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+const COMING_SOON = 'Speaking feedback review is coming soon'
+
+function FeedbackAction({ row }) {
+  if (row.href) {
+    return (
+      <Link to={row.href} className={ACTION}>
+        View Feedback
+      </Link>
+    )
+  }
+  const noteId = `feedback-note-${row.key}`
+  return (
+    <>
+      <button
+        type="button"
+        disabled
+        title={COMING_SOON}
+        aria-describedby={noteId}
+        className={cn(ACTION, 'cursor-not-allowed opacity-50 hover:border-slate-700 hover:bg-transparent')}
+      >
+        View Feedback
+      </button>
+      <span id={noteId} className="sr-only">
+        {COMING_SOON}
+      </span>
+    </>
+  )
+}
 const TH =
   'border-y border-slate-800 bg-[#0b1224] px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[.08em] text-slate-400'
 
+// rows: built by toRecentRows in utils/dashboard.
 export default function RecentSessions({ rows }) {
   return (
     <Card aria-label="Recent practice sessions" className="flex flex-col overflow-hidden">
@@ -25,11 +57,11 @@ export default function RecentSessions({ rows }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="hover:bg-[#111c33]">
+            {rows.map((r) => (
+              <tr key={r.key} className="hover:bg-[#111c33]">
                 <td className="border-b border-slate-800 px-5 py-3.5">
                   <span className="inline-flex items-center gap-2 whitespace-nowrap font-mono text-xs font-medium text-slate-300">
-                    <i className={cn('block size-2 rounded-full', DOT[r.typeKey])} />
+                    <i className={cn('block size-2 rounded-full', DOT[r.kind])} />
                     {r.type}
                   </span>
                 </td>
@@ -41,12 +73,7 @@ export default function RecentSessions({ rows }) {
                   {r.date}
                 </td>
                 <td className="border-b border-slate-800 px-5 py-3.5 text-right">
-                  <button
-                    type="button"
-                    className="h-9 whitespace-nowrap rounded-lg border border-slate-700 px-3.5 text-[13px] font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800"
-                  >
-                    View Feedback
-                  </button>
+                  <FeedbackAction row={r} />
                 </td>
               </tr>
             ))}
