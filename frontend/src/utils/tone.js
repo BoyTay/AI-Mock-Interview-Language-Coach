@@ -9,3 +9,9 @@ export function bandColor(band) {
   if (band >= 6) return 'amber'
   return 'rose'
 }
+
+export function bandTone(band) {
+  if (band >= 7) return 'g'
+  if (band >= 6) return 'a'
+  return 'r'
+}
