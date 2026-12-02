@@ -10,6 +10,11 @@ export async function fetchPrompt(task) {
   return data
 }
 
+export async function fetchWritingSubmission(id) {
+  const { data } = await api.get(`/english/writing/${id}`)
+  return data
+}
+
 export async function evaluateEssay({ task, promptTopic, essay }) {
   const { data } = await api.post(
     '/english/writing/evaluate',

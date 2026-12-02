@@ -1,15 +1,13 @@
 import { Code } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { useDashboardStatsContext } from './DashboardStatsContext'
 import ModeSwitch from './ModeSwitch'
 import { NAV_ITEMS } from './navItems'
 import StreakWidget from './StreakWidget'
 
-// Mock values until the dashboard API exists (issue #34).
-const STREAK_DAYS = 14
-const STREAK_WEEK = [true, true, true, true, true, true, false]
-
 export default function Sidebar({ collapsed }) {
+  const { data } = useDashboardStatsContext()
   return (
     <aside
       data-collapsed={collapsed}
@@ -57,7 +55,7 @@ export default function Sidebar({ collapsed }) {
       </nav>
 
       <div className="mt-auto">
-        <StreakWidget days={STREAK_DAYS} week={STREAK_WEEK} collapsed={collapsed} />
+        <StreakWidget days={data?.streak.days ?? null} week={data?.streak.week ?? null} collapsed={collapsed} />
       </div>
     </aside>
   )

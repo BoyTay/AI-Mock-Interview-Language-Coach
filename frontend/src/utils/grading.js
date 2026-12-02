@@ -75,3 +75,16 @@ export function bandDeltaText(delta, noun = 'essay') {
   if (delta === 0) return recording ? 'Same as your last recording' : 'Same as your previous essay'
   return `${delta > 0 ? '+' : '-'}${Math.abs(delta).toFixed(1)} vs your ${recording ? 'last recording' : 'previous essay'}`
 }
+
+export const WRITING_TASK_LABELS = { IELTS_TASK2: 'IELTS Writing Task 2', TECH_STANDUP: 'Tech Daily Standup' }
+
+// A graded submission (fresh from evaluate, or loaded later) in the shape the feedback panel renders.
+export function toGrading(result, essay) {
+  return {
+    id: result.id,
+    overall: { band: result.overall_band, delta: bandDeltaText(result.band_delta) },
+    criteria: toCriteria(result.band_scores),
+    ...toSegments(essay, result.sentence_corrections),
+    vocab: toVocab(result.upgraded_vocab),
+  }
+}

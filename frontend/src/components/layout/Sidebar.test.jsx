@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { routes } from '@/routes'
+import { STATS } from '@/test/fixtures/dashboardStats'
+import { DashboardStatsContext } from './DashboardStatsContext'
 import Sidebar from './Sidebar'
 
 function renderSidebarAt(path) {
@@ -43,4 +45,27 @@ test('shows the sidebar together with the not-found page on an unknown URL', () 
   render(<RouterProvider router={router} />)
   expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+})
+
+test('streak comes from the dashboard stats', () => {
+  const { container } = render(
+    <MemoryRouter>
+      <DashboardStatsContext.Provider value={{ status: 'ready', data: STATS, error: null, refetch: () => {} }}>
+        <Sidebar collapsed={false} />
+      </DashboardStatsContext.Provider>
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('14 Day Streak')).toBeInTheDocument()
+  expect(container.querySelectorAll('[data-filled="true"]')).toHaveLength(6)
+})
+
+test('shows a placeholder before the stats arrive', () => {
+  const { container } = render(
+    <MemoryRouter>
+      <Sidebar collapsed={false} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('– Day Streak')).toBeInTheDocument()
+  expect(container.querySelectorAll('[data-filled="false"]')).toHaveLength(7)
+  expect(container.querySelectorAll('[data-filled="true"]')).toHaveLength(0)
 })

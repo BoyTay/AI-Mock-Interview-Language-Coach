@@ -1,15 +1,20 @@
 import { Flame } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
+const EMPTY_WEEK = Array(7).fill(false)
+
+// days and week are null until the dashboard stats arrive: show a dash, not a "0 Day Streak" claim.
 export default function StreakWidget({ days, week, collapsed }) {
+  const count = days ?? '–'
+  const bars = week ?? EMPTY_WEEK
   if (collapsed) {
     return (
       <div
         className="flex flex-col items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 py-2.5"
-        title={`${days} Day Streak`}
+        title={`${count} Day Streak`}
       >
         <Flame className="size-[18px] text-amber-400" aria-hidden="true" />
-        <span className="font-mono text-[13px] font-semibold text-slate-50">{days}</span>
+        <span className="font-mono text-[13px] font-semibold text-slate-50">{count}</span>
       </div>
     )
   }
@@ -21,12 +26,12 @@ export default function StreakWidget({ days, week, collapsed }) {
           <Flame className="size-[18px] text-amber-400" aria-hidden="true" />
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="text-sm font-semibold text-slate-50">{days} Day Streak</span>
+          <span className="text-sm font-semibold text-slate-50">{count} Day Streak</span>
           <span className="text-xs text-slate-400">Practice today to extend it</span>
         </div>
       </div>
       <div className="grid grid-cols-7 gap-1" aria-label="Last 7 days of practice">
-        {week.map((done, i) => (
+        {bars.map((done, i) => (
           <div
             key={i}
             data-filled={done}

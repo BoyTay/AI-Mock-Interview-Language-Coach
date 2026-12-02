@@ -11,6 +11,7 @@ vi.mock('@/api/writing', async (importOriginal) => ({
   ...(await importOriginal()),
   // Never settles: these tests check routing, not the prompt, and a late reply would update state outside act().
   fetchPrompt: vi.fn(() => new Promise(() => {})),
+  fetchWritingSubmission: vi.fn(() => new Promise(() => {})),
 }))
 vi.mock('@/api/speaking', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -26,6 +27,7 @@ test.each([
   ['/', 'Dashboard'],
   ['/interview', 'Set up your session'],
   ['/english/writing', 'English Writing Coach'],
+  ['/english/writing/7', 'Writing feedback'],
   ['/english/speaking', 'English Speaking Coach'],
   ['/flashcards', 'Mistake Flashcards'],
   ['/profile', 'CV & JD Profile'],

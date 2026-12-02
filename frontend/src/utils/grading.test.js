@@ -1,4 +1,4 @@
-import { bandDeltaText, toCriteria, toSegments, toVocab } from './grading'
+import { WRITING_TASK_LABELS, bandDeltaText, toCriteria, toGrading, toSegments, toVocab } from './grading'
 
 const correction = (original, corrected, category = 'Subject-Verb Agreement') => ({
   original_sentence: original,
@@ -138,4 +138,25 @@ describe('bandDeltaText for recordings', () => {
     [-1, '-1.0 vs your last recording'],
     [0, 'Same as your last recording'],
   ])('%s -> %s', (delta, text) => expect(bandDeltaText(delta, 'recording')).toBe(text))
+})
+
+test('toGrading builds the feedback panel from a stored submission', () => {
+  const score = (n) => ({ score: n, feedback: 'ok' })
+  const result = {
+    id: 7,
+    overall_band: 6.5,
+    band_delta: null,
+    band_scores: { task_response: score(6.5), coherence_cohesion: score(7), lexical_resource: score(6), grammatical_range: score(6.5) },
+    sentence_corrections: [],
+    upgraded_vocab: [],
+  }
+  const grading = toGrading(result, 'An essay.')
+  expect(grading.id).toBe(7)
+  expect(grading.overall).toEqual({ band: 6.5, delta: 'First essay of this type' })
+  expect(grading.criteria.map((c) => c.band)).toEqual([6.5, 7, 6, 6.5])
+  expect(grading.segments).toEqual(['An essay.'])
+})
+
+test('WRITING_TASK_LABELS names both task types', () => {
+  expect(WRITING_TASK_LABELS).toEqual({ IELTS_TASK2: 'IELTS Writing Task 2', TECH_STANDUP: 'Tech Daily Standup' })
 })
