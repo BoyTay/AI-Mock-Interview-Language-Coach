@@ -9,6 +9,7 @@ import NotFound from '@/pages/NotFound'
 import Profile from '@/pages/Profile'
 import SpeakingCoach from '@/pages/SpeakingCoach'
 import WritingCoach from '@/pages/WritingCoach'
+import WritingReview from '@/pages/WritingReview'
 
 export const routes = [
   {
@@ -21,6 +22,7 @@ export const routes = [
       { path: 'interview/:sessionId/report', element: <InterviewReport /> },
       { path: 'english', element: <Navigate to="/english/writing" replace /> },
       { path: 'english/writing', element: <WritingCoach /> },
+      { path: 'english/writing/:submissionId', element: <WritingReview /> },
       { path: 'english/speaking', element: <SpeakingCoach /> },
       { path: 'flashcards', element: <Flashcards /> },
       { path: 'profile', element: <Profile /> },

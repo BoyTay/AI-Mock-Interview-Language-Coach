@@ -7,17 +7,7 @@ import FeedbackTabs from '@/components/writing/FeedbackTabs'
 import GradingPlaceholder from '@/components/writing/GradingPlaceholder'
 import { useDraft } from '@/hooks/useDraft'
 import { usePrompt } from '@/hooks/usePrompt'
-import { bandDeltaText, toCriteria, toSegments, toVocab } from '@/utils/grading'
-
-function toGrading(result, essay) {
-  return {
-    id: result.id,
-    overall: { band: result.overall_band, delta: bandDeltaText(result.band_delta) },
-    criteria: toCriteria(result.band_scores),
-    ...toSegments(essay, result.sentence_corrections),
-    vocab: toVocab(result.upgraded_vocab),
-  }
-}
+import { toGrading } from '@/utils/grading'
 
 // Remounted per task (see the key below) so each task gets its own prompt, timer and draft.
 function WritingSession({ task, onTaskChange }) {
