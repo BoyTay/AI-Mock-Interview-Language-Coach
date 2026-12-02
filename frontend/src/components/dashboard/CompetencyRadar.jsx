@@ -2,6 +2,23 @@ import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, Responsi
 import Card from '@/components/common/Card'
 import { describeRadar, toRadarData } from '@/utils/dashboard'
 
+// Axis label, with "(no data)" on a second line under an axis that has no data yet.
+function AxisTick({ x, y, textAnchor, payload, data }) {
+  const missing = data[payload.index]?.missing
+  return (
+    <text x={x} y={y} textAnchor={textAnchor} fontSize={12} fill="#cbd5e1">
+      <tspan x={x} dy={missing ? '-0.2em' : '0.35em'}>
+        {payload.value}
+      </tspan>
+      {missing && (
+        <tspan x={x} dy="1.2em" fill="#64748b" fontSize={11}>
+          (no data)
+        </tspan>
+      )}
+    </text>
+  )
+}
+
 export default function CompetencyRadar({ labels, current, target }) {
   const data = toRadarData(labels, current, target)
   const alt = describeRadar(labels, current)
@@ -16,7 +33,7 @@ export default function CompetencyRadar({ labels, current, target }) {
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 380, height: 262 }}>
           <RadarChart data={data} outerRadius="68%">
             <PolarGrid gridType="polygon" stroke="#1e293b" />
-            <PolarAngleAxis dataKey="subject" tick={{ fill: '#cbd5e1', fontSize: 12 }} />
+            <PolarAngleAxis dataKey="subject" tick={(props) => <AxisTick {...props} data={data} />} />
             <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
             <Radar
               dataKey="target"

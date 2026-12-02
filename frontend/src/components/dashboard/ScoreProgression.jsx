@@ -32,7 +32,7 @@ export default function ScoreProgression({ weeks, tech, english }) {
       </div>
       <div role="img" aria-label={alt} className="h-[240px] w-full">
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 580, height: 240 }}>
-          <LineChart data={data} margin={{ top: 12, right: 16, bottom: 0, left: -8 }}>
+          <LineChart data={data} margin={{ top: 12, right: 28, bottom: 0, left: -8 }}>
             <CartesianGrid vertical={false} stroke="#1e293b" />
             <XAxis dataKey="week" tick={AXIS} tickLine={false} axisLine={{ stroke: '#334155' }} />
             <YAxis domain={[floor, 100]} ticks={ticks} tick={AXIS} tickLine={false} axisLine={false} />

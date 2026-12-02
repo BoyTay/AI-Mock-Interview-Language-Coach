@@ -121,12 +121,13 @@ export function describeRadar(labels, current) {
   return `Radar chart. ${parts.join(', ')}, out of 100.`
 }
 
-// A missing axis is drawn at 0 so the shape closes, and its label says there is no data.
+// A missing axis is drawn at 0 so the shape closes, and flagged so its label can say there is no data.
 export function toRadarData(labels, current, target) {
   return labels.map((label, i) => ({
-    subject: current[i] == null ? `${label} (no data)` : label,
+    subject: label,
     current: current[i] ?? 0,
     target,
+    missing: current[i] == null,
   }))
 }
 

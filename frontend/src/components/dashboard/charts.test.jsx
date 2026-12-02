@@ -46,13 +46,20 @@ test('a line chart with one empty series still renders and describes both', () =
 })
 
 // Recharts draws nothing in jsdom (its container has no size), so the data it is given is tested directly.
-test('radar data plots a missing axis at 0 and labels it', () => {
+// The axis label keeps its own width; "(no data)" goes on a second line so long labels are not clipped.
+test('radar data plots a missing axis at 0 and marks it missing', () => {
   expect(toRadarData(radar.labels, radar.current, 80).at(-1)).toEqual({
-    subject: 'Grammar/Vocab (no data)',
+    subject: 'Grammar/Vocab',
     current: 0,
     target: 80,
+    missing: true,
   })
-  expect(toRadarData(radar.labels, radar.current, 80)[0]).toEqual({ subject: 'Backend Architecture', current: 72, target: 80 })
+  expect(toRadarData(radar.labels, radar.current, 80)[0]).toEqual({
+    subject: 'Backend Architecture',
+    current: 72,
+    target: 80,
+    missing: false,
+  })
 })
 
 test('line data labels each week by its Monday and keeps gaps as null', () => {
