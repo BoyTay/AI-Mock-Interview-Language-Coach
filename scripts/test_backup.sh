@@ -43,6 +43,21 @@ backup() {
   rm -f "$err"
 }
 
+# restore ARGS...: runs restore_db.sh. Sets RUN_STATUS, RUN_OUT and RUN_ERR like backup.
+restore() {
+  local err
+  err=$(mktemp)
+  RUN_OUT=$(bash /scripts/restore_db.sh "$@" 2>"$err")
+  RUN_STATUS=$?
+  RUN_ERR=$(cat "$err")
+  printf '%s
+%s
+' "$RUN_OUT" "$RUN_ERR" >>"$LOG"
+  rm -f "$err"
+}
+
+notes() { sql "SELECT id || '|' || body FROM notes ORDER BY id" 2>/dev/null; }
+
 dumps() { find "$BACKUP_DIR" -maxdepth 1 -name 'devcoach_*.dump' | sort; }
 count_dumps() { dumps | grep -c . || true; }
 make_dummies() {
@@ -137,6 +152,54 @@ check_concurrent_runs_both_succeed() {
   pass $name
 }
 
+# --- restore_db.sh --------------------------------------------------------------
+
+check_restore_brings_data_back() {
+  local name=restore_brings_data_back dump sleeper
+  setup_scratch
+  backup
+  dump=$(tail -n1 <<<"$RUN_OUT")
+  sql "DELETE FROM notes WHERE id = 2; INSERT INTO notes VALUES (3, 'added later');"
+  # Another session holds the database open, as the backend would.
+  psql -qtAX -c 'SELECT pg_sleep(30)' >/dev/null 2>&1 &
+  sleeper=$!
+  sleep 1
+  restore "$dump" --yes
+  kill "$sleeper" 2>/dev/null
+  wait "$sleeper" 2>/dev/null
+  [ "$RUN_STATUS" -eq 0 ] || { fail $name "exit $RUN_STATUS: $RUN_ERR"; return; }
+  [ "$(notes)" = $'1|keep
+2|delete me' ] || { fail $name "rows after restore: $(notes | tr '
+' ' ')"; return; }
+  pass $name
+}
+
+check_restore_requires_yes() {
+  local name=restore_requires_yes dump
+  setup_scratch
+  backup
+  dump=$(tail -n1 <<<"$RUN_OUT")
+  sql "INSERT INTO notes VALUES (3, 'still here');"
+  restore "$dump"
+  [ "$RUN_STATUS" -ne 0 ] || { fail $name "ran without --yes"; return; }
+  [ "$(notes | wc -l)" -eq 3 ] || { fail $name "the database changed"; return; }
+  pass $name
+}
+
+check_restore_rejects_unreadable_file() {
+  local name=restore_rejects_unreadable_file bad
+  setup_scratch
+  bad="$BACKUP_DIR/devcoach_20200101_000000.dump"
+  echo "not a dump" >"$bad"
+  restore "$bad" --yes
+  [ "$RUN_STATUS" -ne 0 ] || { fail $name "accepted a file that is not a dump"; return; }
+  restore "$BACKUP_DIR/missing.dump" --yes
+  [ "$RUN_STATUS" -ne 0 ] || { fail $name "accepted a missing file"; return; }
+  [ "$(notes | wc -l)" -eq 2 ] || { fail $name "the database changed: $(notes | tr '
+' ' ')"; return; }
+  pass $name
+}
+
 # Runs last: it reads everything the other checks printed.
 check_password_never_logged() {
   local name=password_never_logged
@@ -152,6 +215,9 @@ CHECKS=(
   check_failed_dump_leaves_nothing
   check_stale_partial_removed
   check_concurrent_runs_both_succeed
+  check_restore_brings_data_back
+  check_restore_requires_yes
+  check_restore_rejects_unreadable_file
 )
 
 for check in "${CHECKS[@]}"; do "$check"; done
