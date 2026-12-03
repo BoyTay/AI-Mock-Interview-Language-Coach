@@ -271,6 +271,34 @@ check_loop_stops_on_term() {
   pass $name
 }
 
+check_loop_invalid_interval_falls_back() {
+  local name=loop_invalid_interval_falls_back value out
+  setup_scratch
+  backup
+  for value in 24h abc 0; do
+    out=$(loop_call run_check BACKUP_INTERVAL_HOURS="$value" 2>&1)
+    printf '%s
+' "$out" >>"$LOG"
+    [ "$(count_dumps)" -eq 1 ] || { fail $name "BACKUP_INTERVAL_HOURS=$value backed up again despite a fresh backup"; return; }
+    grep -q 'BACKUP_INTERVAL_HOURS' <<<"$out" || { fail $name "BACKUP_INTERVAL_HOURS=$value was not reported"; return; }
+  done
+  pass $name
+}
+
+check_loop_retries_soon_after_failure() {
+  local name=loop_retries_soon_after_failure out
+  setup_scratch
+  out=$(loop_call 'run_check; echo "NEXT=$NEXT_CHECK_SECONDS"' PGHOST=nowhere.invalid 2>&1)
+  printf '%s
+' "$out" >>"$LOG"
+  grep -q '^NEXT=300$' <<<"$out" || { fail $name "after a failure the next check is not in 5 minutes: $(grep NEXT= <<<"$out")"; return; }
+  out=$(loop_call 'run_check; echo "NEXT=$NEXT_CHECK_SECONDS"' 2>&1)
+  printf '%s
+' "$out" >>"$LOG"
+  grep -q '^NEXT=3600$' <<<"$out" || { fail $name "after a success the next check is not in an hour: $(grep NEXT= <<<"$out")"; return; }
+  pass $name
+}
+
 # Runs last: it reads everything the other checks printed.
 check_password_never_logged() {
   local name=password_never_logged
@@ -295,6 +323,8 @@ CHECKS=(
   check_loop_ignores_partial_only
   check_loop_survives_failed_backup
   check_loop_stops_on_term
+  check_loop_invalid_interval_falls_back
+  check_loop_retries_soon_after_failure
 )
 
 for check in "${CHECKS[@]}"; do "$check"; done

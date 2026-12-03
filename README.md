@@ -90,9 +90,12 @@ docker compose up -d --build
 
 Service `backup` (trong `docker-compose.yml`) tự sao lưu Postgres bằng `pg_dump`. Bản ghi âm trong volume `audio_uploads` không được sao lưu: điểm, nhận xét và transcript đều nằm trong CSDL, nên khi mất volume chỉ mất phần nghe lại.
 
+> **Dùng Git Bash trên Windows?** Thêm `MSYS_NO_PATHCONV=1` vào đầu mọi lệnh `docker compose ...` trong phần này. Nếu không, Git Bash đổi `/scripts/...` và `/backups/...` thành đường dẫn Windows và lệnh báo "No such file". PowerShell chạy đúng như viết.
+
 - **Lịch chạy:**
-  - Service sao lưu ngay khi khởi động.
-  - Sau đó, cứ mỗi giờ nó kiểm tra một lần và sao lưu nếu bản mới nhất đã cũ hơn `BACKUP_INTERVAL_HOURS` (mặc định 24).
+  - Khi khởi động, và sau đó cứ mỗi giờ, service kiểm tra bản sao lưu mới nhất. Nó chỉ sao lưu khi chưa có bản nào hoặc bản mới nhất đã cũ hơn `BACKUP_INTERVAL_HOURS` (mặc định 24). Vì vậy khởi động lại service không tạo thêm bản mới.
+  - `BACKUP_INTERVAL_HOURS` phải là số giờ nguyên (ví dụ `24`, không phải `24h`). Giá trị sai được báo trong log và thay bằng 24.
+  - Nếu một lần sao lưu thất bại (ví dụ Postgres chưa khởi động xong khi vừa bật Docker Desktop), service thử lại sau 5 phút thay vì đợi một giờ.
   - Máy tắt qua đêm cũng không lỡ lần nào: lần bật Docker tiếp theo sẽ sao lưu bù.
   - Xem log bằng `docker compose logs backup`.
 - **File sao lưu:** `./backups/devcoach_YYYYMMDD_HHMMSS.dump`, định dạng custom của `pg_dump` (đã nén).
@@ -135,7 +138,6 @@ docker compose run --rm --entrypoint bash backup /scripts/test_backup.sh
   - Dump lỗi không để lại file.
   - Hai lần sao lưu cùng lúc vẫn ra hai bản hợp lệ.
   - Khôi phục đưa dữ liệu về đúng như cũ, kể cả khi đang có kết nối khác.
-  - Lịch chạy chỉ sao lưu khi đến hạn.
+  - Lịch chạy chỉ sao lưu khi đến hạn, báo lỗi `BACKUP_INTERVAL_HOURS` sai và thử lại sau 5 phút khi thất bại.
   - Log không chứa mật khẩu.
 - Mỗi kiểm tra in `PASS` hoặc `FAIL`.
-- Trong Git Bash trên Windows, thêm `MSYS_NO_PATHCONV=1` ở đầu lệnh. Nếu không, Git Bash đổi `/scripts/...` thành đường dẫn Windows.
