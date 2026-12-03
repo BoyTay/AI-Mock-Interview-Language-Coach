@@ -85,3 +85,59 @@ docker compose up -d --build
 - API Writing: `POST /api/v1/english/writing/evaluate` (`task_type` là `IELTS_TASK2` hoặc `TECH_STANDUP`, `prompt_topic`, `user_essay` 50-5000 ký tự; `word_count` do server tính; lưu vào `writing_submissions`; trả `band_delta` so với bài trước cùng loại và cập nhật `streak_days`, `last_active_date`), `GET /api/v1/english/writing` (lịch sử 50 bài gần nhất) và `GET /api/v1/english/writing/{id}` (404 `SUBMISSION_NOT_FOUND`)
 - Kho đề Writing (`app/services/writing_prompts.py`): 12 đề IELTS Task 2 (chủ đề công nghệ, giáo dục) và 5 đề Daily Standup. `GET /api/v1/english/writing/prompts?task_type=IELTS_TASK2|TECH_STANDUP` trả một đề ngẫu nhiên kèm `min_words`, `max_words` (null nếu không giới hạn) và `suggested_minutes` (Task 2: 250 từ / 40 phút; Standup: 80-120 từ / 5 phút)
 - API hồ sơ (người dùng mặc định, chưa có đăng nhập): `GET/PUT /api/v1/profile` (tên, vai trò mục tiêu, mục tiêu tiếng Anh) và `POST /api/v1/profile/upload-cv` (multipart, trường `file`, chỉ PDF, tối đa 5 MB; lưu văn bản vào `cv_text`, không lưu file PDF; PDF ảnh quét trả 422 `CV_NO_TEXT_LAYER`; CV quá 20 trang hoặc 50.000 ký tự trả 422 `CV_TOO_LONG`)
+
+## Sao lưu và khôi phục CSDL
+
+Service `backup` (trong `docker-compose.yml`) tự sao lưu Postgres bằng `pg_dump`. Bản ghi âm trong volume `audio_uploads` không được sao lưu: điểm, nhận xét và transcript đều nằm trong CSDL, nên khi mất volume chỉ mất phần nghe lại.
+
+> **Dùng Git Bash trên Windows?** Thêm `MSYS_NO_PATHCONV=1` vào đầu mọi lệnh `docker compose ...` trong phần này. Nếu không, Git Bash đổi `/scripts/...` và `/backups/...` thành đường dẫn Windows và lệnh báo "No such file". PowerShell chạy đúng như viết.
+
+- **Lịch chạy:**
+  - Khi khởi động, và sau đó cứ mỗi giờ, service kiểm tra bản sao lưu mới nhất. Nó chỉ sao lưu khi chưa có bản nào hoặc bản mới nhất đã cũ hơn `BACKUP_INTERVAL_HOURS` (mặc định 24). Vì vậy khởi động lại service không tạo thêm bản mới.
+  - `BACKUP_INTERVAL_HOURS` phải là số giờ nguyên (ví dụ `24`, không phải `24h`). Giá trị sai được báo trong log và thay bằng 24.
+  - Nếu một lần sao lưu thất bại (ví dụ Postgres chưa khởi động xong khi vừa bật Docker Desktop), service thử lại sau 5 phút thay vì đợi một giờ.
+  - Máy tắt qua đêm cũng không lỡ lần nào: lần bật Docker tiếp theo sẽ sao lưu bù.
+  - Xem log bằng `docker compose logs backup`.
+- **File sao lưu:** `./backups/devcoach_YYYYMMDD_HHMMSS.dump`, định dạng custom của `pg_dump` (đã nén).
+  - Giờ trong tên file là **giờ UTC**.
+  - Chỉ giữ `BACKUP_KEEP` bản mới nhất (mặc định 7), bản cũ hơn bị xoá.
+  - File đang ghi dở có đuôi `.partial` và không bao giờ được tính là một bản sao lưu.
+- **Vị trí:**
+  - `./backups` là thư mục trên máy thật, không phải volume, nên vẫn còn sau `docker compose down -v`.
+  - Muốn an toàn khi hỏng máy thì chép thư mục này sang nơi khác.
+  - Thư mục này đã nằm trong `.gitignore`.
+- **Mật khẩu:** script đọc thông tin kết nối từ biến môi trường `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` trong container. Mật khẩu không xuất hiện trên dòng lệnh hay trong log.
+- **Sao lưu thủ công:** `docker compose exec backup bash /scripts/backup_db.sh`.
+  - Lệnh in ra đường dẫn file vừa tạo.
+  - Chạy cùng lúc với lần sao lưu tự động vẫn an toàn, vì hai lần chạy được xếp lượt.
+
+### Khôi phục
+
+Khôi phục sẽ **xoá toàn bộ CSDL hiện tại**, tạo lại CSDL trống rồi nạp bản sao lưu vào. Kết quả giống hệt lúc sao lưu, kể cả phiên bản migration (`alembic_version`). Nên sao lưu thủ công trước, để có thể hoàn tác.
+
+```bash
+docker compose stop backend cleanup
+docker compose exec backup bash /scripts/restore_db.sh /backups/devcoach_YYYYMMDD_HHMMSS.dump --yes
+docker compose start backend cleanup
+```
+
+- Thiếu `--yes`, hoặc file không phải bản sao lưu đọc được, thì script từ chối và không đụng vào CSDL.
+- Script tự ngắt các kết nối còn mở. Dù vậy, vẫn nên dừng `backend` và `cleanup` để không có thao tác nào ghi vào giữa chừng.
+- Xem danh sách bản sao lưu: `ls backups/`.
+
+### Kiểm thử
+
+```bash
+docker compose run --rm --entrypoint bash backup /scripts/test_backup.sh
+```
+
+- Bộ test chạy trên CSDL nháp `devcoach_backup_test` và một thư mục tạm, nên không đụng CSDL thật hay `./backups`.
+- Nó kiểm tra:
+  - Sao lưu đọc được và giữ đúng số bản.
+  - Tự từ chối `BACKUP_KEEP` sai.
+  - Dump lỗi không để lại file.
+  - Hai lần sao lưu cùng lúc vẫn ra hai bản hợp lệ.
+  - Khôi phục đưa dữ liệu về đúng như cũ, kể cả khi đang có kết nối khác.
+  - Lịch chạy chỉ sao lưu khi đến hạn, báo lỗi `BACKUP_INTERVAL_HOURS` sai và thử lại sau 5 phút khi thất bại.
+  - Log không chứa mật khẩu.
+- Mỗi kiểm tra in `PASS` hoặc `FAIL`.

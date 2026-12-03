@@ -52,6 +52,29 @@ services:
       - ./backend:/app
       - audio_uploads:/app/uploads
 
+  backup:
+    image: pgvector/pgvector:pg16
+    container_name: devcoach_backup
+    restart: unless-stopped
+    # The image's own entrypoint would start a second Postgres server.
+    entrypoint: ["bash", "/scripts/backup_loop.sh"]
+    environment:
+      # libpq reads these, so no script passes the password on a command line.
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-devcoach}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: ${POSTGRES_DB:-devcoach_db}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+      # A host folder, not a volume, so backups survive `docker compose down -v`.
+      - ./backups:/backups
+
   frontend:
     build: ./frontend
     container_name: devcoach_frontend
