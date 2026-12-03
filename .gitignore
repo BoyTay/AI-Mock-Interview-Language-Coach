@@ -13,3 +13,6 @@ dist/
 # runtime data
 backend/uploads/
 *.dump
+
+# database backups (scripts/backup_db.sh)
+backups/
