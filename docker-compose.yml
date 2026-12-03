@@ -56,7 +56,8 @@ services:
     image: pgvector/pgvector:pg16
     container_name: devcoach_backup
     restart: unless-stopped
-    entrypoint: ["sleep", "infinity"]
+    # The image's own entrypoint would start a second Postgres server.
+    entrypoint: ["bash", "/scripts/backup_loop.sh"]
     environment:
       # libpq reads these, so no script passes the password on a command line.
       PGHOST: db

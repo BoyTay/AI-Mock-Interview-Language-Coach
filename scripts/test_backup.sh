@@ -200,6 +200,77 @@ check_restore_rejects_unreadable_file() {
   pass $name
 }
 
+# --- backup_loop.sh -------------------------------------------------------------
+
+# loop_call FUNCTION [VAR=value ...]: sources the loop without starting it and calls one function.
+loop_call() {
+  local fn=$1
+  shift
+  env "$@" BACKUP_LOOP_SOURCED=1 bash -c 'source /scripts/backup_loop.sh && '"$fn"
+}
+
+check_loop_backs_up_when_none() {
+  local name=loop_backs_up_when_none
+  setup_scratch
+  loop_call run_check >>"$LOG" 2>&1 || { fail $name "run_check failed"; return; }
+  [ "$(count_dumps)" -eq 1 ] || { fail $name "expected 1 dump, found $(count_dumps)"; return; }
+  pass $name
+}
+
+check_loop_skips_fresh_backup() {
+  local name=loop_skips_fresh_backup
+  setup_scratch
+  backup
+  loop_call run_check >>"$LOG" 2>&1 || { fail $name "run_check failed"; return; }
+  [ "$(count_dumps)" -eq 1 ] || { fail $name "backed up again: $(count_dumps) dumps"; return; }
+  pass $name
+}
+
+check_loop_backs_up_when_old() {
+  local name=loop_backs_up_when_old
+  setup_scratch
+  backup
+  touch -d '25 hours ago' "$(tail -n1 <<<"$RUN_OUT")"
+  loop_call run_check >>"$LOG" 2>&1 || { fail $name "run_check failed"; return; }
+  [ "$(count_dumps)" -eq 2 ] || { fail $name "expected 2 dumps, found $(count_dumps)"; return; }
+  pass $name
+}
+
+check_loop_ignores_partial_only() {
+  local name=loop_ignores_partial_only
+  setup_scratch
+  : >"$BACKUP_DIR/devcoach_20991231_000000.dump.partial"
+  if loop_call backup_is_due >>"$LOG" 2>&1; then pass $name; else fail $name "a .partial file counted as a backup"; fi
+}
+
+check_loop_survives_failed_backup() {
+  local name=loop_survives_failed_backup out
+  setup_scratch
+  out=$(loop_call run_check PGHOST=nowhere.invalid 2>&1)
+  local status=$?
+  printf '%s
+' "$out" >>"$LOG"
+  [ "$status" -eq 0 ] || { fail $name "run_check exited $status"; return; }
+  grep -q failed <<<"$out" || { fail $name "no 'failed' line logged"; return; }
+  pass $name
+}
+
+check_loop_stops_on_term() {
+  local name=loop_stops_on_term pid start status
+  setup_scratch
+  backup
+  bash /scripts/backup_loop.sh >>"$LOG" 2>&1 &
+  pid=$!
+  sleep 2
+  start=$(date +%s)
+  kill -TERM "$pid"
+  wait "$pid"
+  status=$?
+  [ "$status" -eq 0 ] || { fail $name "exited $status"; return; }
+  [ $(($(date +%s) - start)) -le 3 ] || { fail $name "took more than 3 seconds to stop"; return; }
+  pass $name
+}
+
 # Runs last: it reads everything the other checks printed.
 check_password_never_logged() {
   local name=password_never_logged
@@ -218,6 +289,12 @@ CHECKS=(
   check_restore_brings_data_back
   check_restore_requires_yes
   check_restore_rejects_unreadable_file
+  check_loop_backs_up_when_none
+  check_loop_skips_fresh_backup
+  check_loop_backs_up_when_old
+  check_loop_ignores_partial_only
+  check_loop_survives_failed_backup
+  check_loop_stops_on_term
 )
 
 for check in "${CHECKS[@]}"; do "$check"; done
