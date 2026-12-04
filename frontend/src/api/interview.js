@@ -1,4 +1,5 @@
 import { api } from './client'
+import { describeAiError } from '@/utils/aiErrors'
 
 // Starting runs retrieval (an embedding call) and answering/finishing call Gemini,
 // so all of them can take longer than the default 15s.
@@ -46,42 +47,7 @@ export async function fetchAnswerAudio(sessionId, messageId, { signal } = {}) {
   return data
 }
 
+// Returns { code, retryAfter, text(secondsLeft?) } with Vietnamese text; see utils/aiErrors.
 export function describeInterviewError(error) {
-  const response = error.response
-  if (!response) {
-    return "Can't connect to the server. Check your connection and try again. Your answer is safe."
-  }
-  const code = response.data?.error?.code
-  if (response.status === 429) {
-    const wait = Number.parseInt(response.headers?.['retry-after'], 10)
-    return wait > 0
-      ? `The AI is busy right now. Please try again in ${wait} seconds.`
-      : 'The AI is busy right now. Please try again in a moment.'
-  }
-  if (response.status === 422 && (code === 'AUDIO_TOO_LONG' || code === 'AUDIO_UNREADABLE')) {
-    const fallback =
-      code === 'AUDIO_TOO_LONG'
-        ? 'This recording is too long. Please record a shorter answer.'
-        : 'We could not read this recording. Please record again.'
-    return response.data.error.message || fallback
-  }
-  if (response.status === 503 && code === 'AUDIO_PROBE_UNAVAILABLE') {
-    return 'The server cannot check recordings right now. Please try again later.'
-  }
-  if (response.status === 503) {
-    return 'The AI service is temporarily unavailable. Please try again in a moment. Your answer is safe.'
-  }
-  if (response.status === 502) {
-    return 'The AI returned an answer we could not read. Please try again.'
-  }
-  if (code === 'QUESTION_BANK_EMPTY') {
-    return 'No interview questions are available yet. Ask an admin to load the question bank.'
-  }
-  if (code === 'NO_ANSWERS') {
-    return 'Answer at least one question before ending the session, so there is something to score.'
-  }
-  if (code === 'SESSION_NOT_FOUND') {
-    return 'This interview session could not be found.'
-  }
-  return 'Something went wrong. Please try again.'
+  return describeAiError(error, { keptInput: 'Câu trả lời của bạn' })
 }

@@ -13,12 +13,20 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     # Must output 768 dimensions to fit question_bank.embedding.
     gemini_embedding_model: str = "gemini-embedding-001"
+    # Longest wait for one Gemini call: text-only, and with a recording attached (longer to process).
+    gemini_timeout_seconds: float = Field(default=45, gt=0)
+    gemini_audio_timeout_seconds: float = Field(default=100, gt=0)
     # Comma-separated list of browser origins allowed to call the API.
     cors_origins: str = "http://localhost:5173"
     # Where spoken answers are stored. Compose mounts the audio_uploads volume here.
     upload_dir: str = "/app/uploads"
     # Days to keep recordings before the cleanup job deletes them; 0 keeps them forever.
     audio_retention_days: int = Field(default=90, ge=0)
+    # Most AI gradings one user may request per minute and per 24 hours; 0 turns that limit off.
+    ai_rate_limit_per_minute: int = Field(default=5, ge=0)
+    ai_rate_limit_per_day: int = Field(default=50, ge=0)
+    # Level for the JSON logs of the app.* loggers (DEBUG, INFO, WARNING, ERROR).
+    log_level: str = "INFO"
 
     @property
     def sqlalchemy_url(self) -> str:

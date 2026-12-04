@@ -11,8 +11,9 @@ import QuestionCard from '@/components/interview/QuestionCard'
 import SessionBar from '@/components/interview/SessionBar'
 import Transcript from '@/components/interview/Transcript'
 import { useSpeech } from '@/hooks/useSpeech'
-import { applyAnswer, clearSession, loadSession, saveSession } from '@/utils/interviewSession'
+import { answerDraftKey, applyAnswer, clearSession, loadSession, saveSession } from '@/utils/interviewSession'
 import { loadReadAloud, saveReadAloud } from '@/utils/speech'
+import { useRetryCountdown } from '@/hooks/useRetryCountdown'
 
 const CODE_LANGUAGES = { SQL: 'SQL', JAVA: 'Java', PYTHON: 'Python', REACT: 'JSX' }
 const DIFFICULTY_LABELS = { JUNIOR: 'Easy', MID: 'Medium', SENIOR: 'Hard' }
@@ -48,10 +49,12 @@ export default function InterviewRoom() {
   const navigate = useNavigate()
   const [room, setRoom] = useState(() => loadSession(sessionId))
   const [sending, setSending] = useState(false)
-  const [sendError, setSendError] = useState('')
+  const [sendError, setSendError] = useState(null)
+  const sendCountdown = useRetryCountdown()
   const [ending, setEnding] = useState(false) // the End Session confirmation is open
   const [finishing, setFinishing] = useState(false)
-  const [finishError, setFinishError] = useState('')
+  const [finishError, setFinishError] = useState(null)
+  const finishCountdown = useRetryCountdown()
   const { supported: speechSupported, speaking, speak, stop: stopSpeaking } = useSpeech()
   const [readAloud, setReadAloud] = useState(loadReadAloud) // 'on' | 'off' | null (not asked yet)
 
@@ -77,7 +80,8 @@ export default function InterviewRoom() {
   async function onSend(answer) {
     stopSpeaking()
     setSending(true)
-    setSendError('')
+    setSendError(null)
+    sendCountdown.clear()
     try {
       const response = await submitAnswer(room.sessionId, answer)
       const next = applyAnswer(room, answer, response)
@@ -85,7 +89,9 @@ export default function InterviewRoom() {
       setRoom(next)
       return true
     } catch (err) {
-      setSendError(describeInterviewError(err))
+      const described = describeInterviewError(err)
+      setSendError(described)
+      sendCountdown.start(described.retryAfter)
       return false
     } finally {
       setSending(false)
@@ -95,13 +101,16 @@ export default function InterviewRoom() {
   async function onFinish() {
     stopSpeaking()
     setFinishing(true)
-    setFinishError('')
+    setFinishError(null)
+    finishCountdown.clear()
     try {
       const report = await finishInterview(room.sessionId)
       clearSession(room.sessionId)
       navigate(`/interview/${room.sessionId}/report`, { state: { report } })
     } catch (err) {
-      setFinishError(describeInterviewError(err))
+      const described = describeInterviewError(err)
+      setFinishError(described)
+      finishCountdown.start(described.retryAfter)
       setFinishing(false)
     }
   }
@@ -112,6 +121,7 @@ export default function InterviewRoom() {
     navigate('/interview')
   }
 
+  const finishText = finishError?.text(finishCountdown.remaining)
   const interviewerState = room.complete ? 'done' : sending ? 'thinking' : speaking ? 'speaking' : 'waiting'
 
   return (
@@ -125,7 +135,8 @@ export default function InterviewRoom() {
         startedAt={room.startedAt}
         complete={room.complete}
         onEnd={() => {
-          setFinishError('')
+          setFinishError(null)
+          finishCountdown.clear()
           setEnding(true)
         }}
       />
@@ -156,13 +167,15 @@ export default function InterviewRoom() {
             thinking={sending}
           />
           {room.complete ? (
-            <CompleteCard busy={finishing} error={finishError} onFinish={onFinish} />
+            <CompleteCard busy={finishing} error={finishText} retryIn={finishCountdown.secondsLeft} onFinish={onFinish} />
           ) : (
             <AnswerDock
               onSend={onSend}
               onRecordStart={stopSpeaking}
               sending={sending}
-              error={sendError}
+              error={sendError?.text(sendCountdown.remaining)}
+              retryIn={sendCountdown.secondsLeft}
+              draftKey={answerDraftKey(room.sessionId, transcript.filter((m) => m.from === 'ai').length)}
               language={CODE_LANGUAGES[current?.category] ?? 'Code'}
             />
           )}
@@ -172,7 +185,8 @@ export default function InterviewRoom() {
         <EndSessionDialog
           answeredAny={answeredAny}
           busy={finishing}
-          error={finishError}
+          error={finishText}
+          retryIn={finishCountdown.secondsLeft}
           onConfirm={answeredAny ? onFinish : leaveWithoutReport}
           onCancel={() => setEnding(false)}
         />

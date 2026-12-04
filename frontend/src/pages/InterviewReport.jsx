@@ -46,7 +46,7 @@ export default function InterviewReport() {
       setFailure({
         status: err.response?.status,
         code: err.response?.data?.error?.code,
-        message: describeInterviewError(err),
+        message: describeInterviewError(err).text(),
       }),
     )
   }, [sessionId])

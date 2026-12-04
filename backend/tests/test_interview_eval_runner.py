@@ -1,8 +1,7 @@
 import json
 
-from google.genai import errors as genai_errors
 
-from app.services.english_coach import LlmRateLimitError
+from app.core.ai_errors import AiBusy, AiUnavailable
 from evals.interview_runner import run_samples
 from evals.interview_samples import SAMPLES
 from tests.test_ai_interviewer import evaluation
@@ -31,8 +30,8 @@ class Sleeps:
         self.waits.append(seconds)
 
 
-def server_error(code=503):
-    return genai_errors.ServerError(code, {"error": {"message": "overloaded"}})
+def server_error():
+    return AiUnavailable()
 
 
 def test_evaluates_every_sample_through_the_interviewer_and_records_the_scores():
@@ -66,7 +65,7 @@ def test_counts_the_model_calls_made_for_each_sample():
 
 
 def test_waits_out_a_rate_limit_once_then_tries_the_sample_again():
-    llm = FakeLlm(LlmRateLimitError(retry_after=7), evaluation())
+    llm = FakeLlm(AiBusy(7), evaluation())
     sleeps = Sleeps()
 
     results = run_samples(TWO[:1], llm, delay=0, sleep=sleeps)
@@ -76,11 +75,11 @@ def test_waits_out_a_rate_limit_once_then_tries_the_sample_again():
 
 
 def test_a_second_rate_limit_marks_the_sample_failed_and_the_run_goes_on():
-    llm = FakeLlm(LlmRateLimitError(retry_after=1), LlmRateLimitError(retry_after=1), evaluation())
+    llm = FakeLlm(AiBusy(1), AiBusy(1), evaluation())
 
     results = run_samples(TWO, llm, delay=0, sleep=Sleeps())
 
-    assert results[0].error == "RATE_LIMITED" and results[0].evaluation is None
+    assert results[0].error == "AI_BUSY" and results[0].evaluation is None
     assert results[1].evaluation is not None
 
 
@@ -90,7 +89,7 @@ def test_retries_an_overloaded_model_twice_before_giving_up_on_the_sample():
 
     results = run_samples(TWO, llm, delay=0, sleep=sleeps)
 
-    assert results[0].error == "UPSTREAM_503"
+    assert results[0].error == "AI_UNAVAILABLE"
     assert len(sleeps.waits) == 2
     assert results[1].evaluation is not None
 

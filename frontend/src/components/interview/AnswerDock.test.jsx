@@ -173,3 +173,46 @@ test('starting or restarting a recording tells the room first', async () => {
   await user.click(screen.getByRole('button', { name: 'Re-record' }))
   expect(onRecordStart).toHaveBeenCalledTimes(2)
 })
+
+describe('the typed answer is kept as a draft', () => {
+  const KEY = 'interview-answer:7:1'
+  beforeEach(() => localStorage.clear())
+
+  test('keeps typed answer after a failed send and a remount', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const onSend = vi.fn(async () => false)
+    const view = render(<AnswerDock onSend={onSend} sending={false} draftKey={KEY} />)
+    await user.type(screen.getByLabelText('Type your answer'), 'My answer')
+    await user.click(screen.getByRole('button', { name: /Send answer/ }))
+    await act(() => vi.advanceTimersByTime(2000))
+    view.unmount()
+
+    render(<AnswerDock onSend={onSend} sending={false} draftKey={KEY} />)
+
+    expect(screen.getByLabelText('Type your answer')).toHaveValue('My answer')
+  })
+
+  test('clears the draft after an accepted send', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<AnswerDock onSend={vi.fn(async () => true)} sending={false} draftKey={KEY} />)
+    await user.type(screen.getByLabelText('Type your answer'), 'My answer')
+    await act(() => vi.advanceTimersByTime(2000))
+    expect(localStorage.getItem(`${KEY}:text`)).toBe('My answer')
+
+    await user.click(screen.getByRole('button', { name: /Send answer/ }))
+    await act(() => vi.advanceTimersByTime(2000))
+
+    expect(localStorage.getItem(`${KEY}:text`)).toBeNull()
+    expect(localStorage.getItem(`${KEY}:code`)).toBeNull()
+  })
+
+  test('without a draftKey nothing is written to storage', async () => {
+    const user = userEvent.setup()
+    render(<AnswerDock onSend={vi.fn(async () => false)} sending={false} />)
+    await user.type(screen.getByLabelText('Type your answer'), 'x')
+    await new Promise((resolve) => setTimeout(resolve, 2100))
+    expect(localStorage.length).toBe(0)
+  }, 5000)
+})

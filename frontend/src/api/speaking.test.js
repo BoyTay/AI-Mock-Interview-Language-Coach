@@ -49,71 +49,26 @@ describe('evaluateSpeech', () => {
 })
 
 describe('describeSpeakingError', () => {
-  test.each([
+  it('describes errors in Vietnamese and says the recording is kept', () => {
+    expect(describeSpeakingError(httpError(504, { error: { code: 'AI_TIMEOUT' } })).text()).toBe(
+      'AI phản hồi quá lâu. Vui lòng thử lại. Bản ghi của bạn vẫn được giữ nguyên.',
+    )
+    expect(describeSpeakingError({ code: 'ECONNABORTED' }).text()).toBe(
+      'Máy chủ phản hồi quá lâu. Vui lòng thử lại. Bản ghi của bạn vẫn được giữ nguyên.',
+    )
+  })
+
+  it.each([
+    ['NO_SPEECH_DETECTED', 422, 'Không nghe thấy giọng nói trong bản ghi. Vui lòng ghi âm lại.'],
+    ['AUDIO_TOO_SHORT', 422, 'Bản ghi quá ngắn. Hãy nói lâu hơn rồi gửi lại.'],
+    ['AUDIO_TOO_LARGE', 413, 'Bản ghi quá lớn để gửi. Hãy ghi một câu trả lời ngắn hơn.'],
     [
-      'no response',
-      Object.assign(new Error('Network Error'), { request: {} }),
-      "Can't connect to the server. Check your connection and try again. Your recording is kept.",
+      'UNSUPPORTED_AUDIO_TYPE',
+      415,
+      'Trình duyệt này ghi âm theo định dạng chưa được hỗ trợ. Hãy thử Chrome, Edge, Firefox hoặc Safari bản mới.',
     ],
-    [
-      'timeout',
-      Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED', request: {} }),
-      'Grading took too long. Your recording is kept. Try again.',
-    ],
-    [
-      'no speech',
-      httpError(422, { error: { code: 'NO_SPEECH_DETECTED' } }),
-      'We could not hear any speech. Record again closer to the microphone.',
-    ],
-    [
-      'unreadable audio',
-      httpError(422, { error: { code: 'AUDIO_UNREADABLE' } }),
-      'We could not read this recording. Try again, or record again.',
-    ],
-    [
-      'recording too short',
-      httpError(422, { error: { code: 'AUDIO_TOO_SHORT', message: 'This recording is shorter than 30 seconds. Please record a longer answer.' } }),
-      'This recording is shorter than 30 seconds. Please record a longer answer. Your recording is kept.',
-    ],
-    [
-      'recording too long',
-      httpError(422, { error: { code: 'AUDIO_TOO_LONG', message: 'This recording is longer than the limit of 2:00. Please record a shorter answer.' } }),
-      'This recording is longer than the limit of 2:00. Please record a shorter answer. Your recording is kept.',
-    ],
-    [
-      'recording too short without a server message',
-      httpError(422, { error: { code: 'AUDIO_TOO_SHORT' } }),
-      'This recording is too short. Please record a longer answer. Your recording is kept.',
-    ],
-    [
-      'recording too long without a server message',
-      httpError(422, { error: { code: 'AUDIO_TOO_LONG' } }),
-      'This recording is too long. Please record a shorter answer. Your recording is kept.',
-    ],
-    [
-      'probe unavailable',
-      httpError(503, { error: { code: 'AUDIO_PROBE_UNAVAILABLE', message: 'x' } }),
-      'The server cannot check recordings right now. Please try again later. Your recording is kept.',
-    ],
-    [
-      'rate limit with Retry-After',
-      httpError(429, {}, { 'retry-after': '42' }),
-      'Too many requests. Try again in 42 seconds. Your recording is kept.',
-    ],
-    ['rate limit without header', httpError(429), 'Too many requests. Try again in a moment. Your recording is kept.'],
-    ['too large', httpError(413), 'This recording is too large to send. Record a shorter answer.'],
-    [
-      'unsupported type',
-      httpError(415),
-      "This recording's format is not supported. Try a recent Chrome, Edge, Firefox or Safari.",
-    ],
-    ['unreadable AI answer', httpError(502), 'The AI returned an answer we could not read. Please try again.'],
-    [
-      'AI unavailable',
-      httpError(503),
-      'The AI service is temporarily unavailable. Please try again in a moment. Your recording is kept.',
-    ],
-    ['anything else', httpError(500), 'Something went wrong while grading. Please try again.'],
-    ['other 422', httpError(422, { error: { code: 'VALIDATION_ERROR' } }), 'Something went wrong while grading. Please try again.'],
-  ])('%s', (_name, error, message) => expect(describeSpeakingError(error)).toBe(message))
+  ])('%s has its own text', (code, status, expected) => {
+    expect(describeSpeakingError(httpError(status, { error: { code } })).text()).toBe(expected)
+  })
+
 })

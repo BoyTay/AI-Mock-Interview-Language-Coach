@@ -19,11 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # `app` lives in ./backend on a host checkout and in the working directory (/app) in the container.
 sys.path[:0] = [str(Path.cwd()), str(ROOT / "backend")]
 
-from google import genai  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 from app.core.database import SessionLocal  # noqa: E402
+from app.core.ai_errors import AiError  # noqa: E402
 from app.services import question_seeder  # noqa: E402
+from app.services.gemini_gateway import build_gateway  # noqa: E402
 
 DEFAULT_FILE = ROOT / "scripts" / "data" / "questions.json"
 
@@ -40,11 +41,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     questions = json.loads(args.file.read_text(encoding="utf-8"))
-    embed = question_seeder.GeminiEmbedder(
-        genai.Client(api_key=settings.gemini_api_key), settings.gemini_embedding_model
-    )
+    embed = question_seeder.GeminiEmbedder(build_gateway(settings), settings.gemini_embedding_model)
     with SessionLocal() as session:
-        result = question_seeder.seed(session, questions, embed, batch_size=args.batch_size)
+        try:
+            result = question_seeder.seed(session, questions, embed, batch_size=args.batch_size)
+        except AiError as exc:
+            # e.g. the daily embedding quota is used up; batches committed so far stay, a rerun skips them.
+            retry = f" Try again in {exc.retry_after} s." if exc.retry_after else ""
+            print(f"Stopped: {exc.code}.{retry} Questions seeded so far are kept.", file=sys.stderr)
+            return 1
         counts = question_seeder.category_counts(session)
 
     print(f"Inserted {result.inserted}, skipped {result.skipped} already present.")

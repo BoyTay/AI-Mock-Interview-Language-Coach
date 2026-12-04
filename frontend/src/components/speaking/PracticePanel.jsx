@@ -136,6 +136,7 @@ export default function PracticePanel({
   recorder,
   phase,
   evaluateError,
+  retryIn = 0,
   hasResult = false,
   onEvaluate,
   onRecordAgain,
@@ -216,13 +217,13 @@ export default function PracticePanel({
                 <button
                   type="button"
                   onClick={onEvaluate}
-                  disabled={tooShort || grading || !promptState.prompt}
+                  disabled={tooShort || grading || !promptState.prompt || retryIn > 0}
                   aria-busy={grading}
                   aria-describedby={tooShort ? 'practice-length-hint' : undefined}
                   className={cn(primaryButton, 'h-11 px-5')}
                 >
                   <Sparkles className="size-4" aria-hidden="true" />
-                  {grading ? 'Evaluating...' : 'Evaluate'}
+                  {grading ? 'Evaluating...' : retryIn > 0 ? `Thử lại sau ${retryIn}s` : 'Evaluate'}
                 </button>
               )}
             </div>

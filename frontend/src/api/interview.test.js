@@ -78,62 +78,30 @@ test('finishInterview and fetchReport use the session endpoints', async () => {
   expect(get).toHaveBeenCalledWith('/interviews/7/report')
 })
 
-test('a network failure says the progress is kept', () => {
-  const message = describeInterviewError(Object.assign(new Error('Network Error'), { request: {} }))
-
-  expect(message).toMatch(/connect to the server/i)
-  expect(message).toMatch(/answer is safe/i)
-})
-
-test('a rate limit tells the user how long to wait', () => {
-  const message = describeInterviewError(httpError(429, apiError('RATE_LIMITED'), { 'retry-after': '30' }))
-
-  expect(message).toMatch(/busy/i)
-  expect(message).toContain('30 seconds')
-})
-
-test('a rate limit without Retry-After still gives a friendly message', () => {
-  expect(describeInterviewError(httpError(429))).toMatch(/busy.*try again in a moment/i)
-})
-
-test('recording errors show the server message, and an unavailable probe has its own', () => {
-  const tooLong = 'This recording is longer than the limit of 3:00. Please record a shorter answer.'
-  const unreadable = 'We could not read this recording. Please record again.'
-  expect(describeInterviewError(httpError(422, apiError('AUDIO_TOO_LONG', tooLong)))).toBe(tooLong)
-  expect(describeInterviewError(httpError(422, apiError('AUDIO_UNREADABLE', unreadable)))).toBe(unreadable)
-  expect(describeInterviewError(httpError(503, apiError('AUDIO_PROBE_UNAVAILABLE')))).toBe(
-    'The server cannot check recordings right now. Please try again later.',
+test('errors are described in Vietnamese and say the answer is kept', () => {
+  const described = describeInterviewError(httpError(429, { error: { code: 'RATE_LIMITED', retry_after_seconds: 12, limit: 5 } }))
+  expect(described.code).toBe('RATE_LIMITED')
+  expect(described.text()).toBe(
+    'Bạn đang gửi hơi nhanh. Vui lòng thử lại sau 12 giây. Câu trả lời của bạn vẫn được giữ nguyên.',
+  )
+  expect(describeInterviewError(httpError(503, { error: { code: 'AI_UNAVAILABLE' } })).text()).toBe(
+    'Dịch vụ AI tạm thời không phản hồi. Vui lòng thử lại sau ít phút. Câu trả lời của bạn vẫn được giữ nguyên.',
   )
 })
 
-test('recording errors without a server message fall back to a fixed message', () => {
-  expect(describeInterviewError(httpError(422, { error: { code: 'AUDIO_TOO_LONG' } }))).toBe(
-    'This recording is too long. Please record a shorter answer.',
+test('interview codes have their own text, without the kept-answer note', () => {
+  expect(describeInterviewError(httpError(409, { error: { code: 'NO_ANSWERS' } })).text()).toBe(
+    'Bạn chưa trả lời câu nào nên chưa có gì để chấm.',
   )
-  expect(describeInterviewError(httpError(422, { error: { code: 'AUDIO_UNREADABLE' } }))).toBe(
-    'We could not read this recording. Please record again.',
+  expect(describeInterviewError(httpError(404, { error: { code: 'SESSION_NOT_FOUND' } })).text()).toBe(
+    'Không tìm thấy phiên phỏng vấn này. Hãy bắt đầu phiên mới.',
   )
-})
-
-test('an unavailable AI service and an unreadable reply have their own messages', () => {
-  expect(describeInterviewError(httpError(503, apiError('AI_UNAVAILABLE')))).toMatch(/temporarily unavailable/i)
-  expect(describeInterviewError(httpError(502, apiError('AI_INVALID_RESPONSE')))).toMatch(/could not read/i)
-})
-
-test('an empty question bank tells the user to seed it', () => {
-  expect(describeInterviewError(httpError(409, apiError('QUESTION_BANK_EMPTY')))).toMatch(/no interview questions/i)
-})
-
-test('finishing with no answers explains what to do', () => {
-  expect(describeInterviewError(httpError(409, apiError('NO_ANSWERS')))).toMatch(/answer at least one question/i)
-})
-
-test('a session that no longer exists says so', () => {
-  expect(describeInterviewError(httpError(404, apiError('SESSION_NOT_FOUND')))).toMatch(/could not be found/i)
-})
-
-test('an unknown failure falls back to a generic message', () => {
-  expect(describeInterviewError(httpError(500))).toMatch(/something went wrong/i)
+  expect(describeInterviewError(httpError(409, { error: { code: 'QUESTION_BANK_EMPTY' } })).text()).toBe(
+    'Chưa có câu hỏi phỏng vấn nào. Hãy nhờ người quản trị nạp ngân hàng câu hỏi.',
+  )
+  expect(describeInterviewError(httpError(422, { error: { code: 'AUDIO_UNREADABLE' } })).text()).toBe(
+    'Không đọc được bản ghi. Vui lòng ghi âm lại.',
+  )
 })
 
 test('fetchAnswerAudio downloads the recording of one answer as a blob, allowing a slow connection', async () => {

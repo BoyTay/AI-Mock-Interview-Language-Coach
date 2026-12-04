@@ -37,12 +37,13 @@ export default function EditorPanel({
   onEvaluate,
   evaluating,
   evaluateError,
+  retryIn = 0,
 }) {
   const { prompt, status } = promptState
   const [promptOpen, setPromptOpen] = useState(true)
   const minWords = prompt?.min_words ?? 0
   const words = countWords(essay)
-  const canEvaluate = Boolean(prompt) && words >= minWords && !evaluating
+  const canEvaluate = Boolean(prompt) && words >= minWords && !evaluating && !(retryIn > 0)
 
   return (
     <section aria-label="Editor" className="flex min-w-0 flex-[1_1_460px] flex-col gap-4">
@@ -166,7 +167,7 @@ export default function EditorPanel({
             ) : (
               <Sparkles className="size-4" aria-hidden="true" />
             )}
-            {evaluating ? 'Evaluating...' : 'Evaluate with AI'}
+            {evaluating ? 'Evaluating...' : retryIn > 0 ? `Thử lại sau ${retryIn}s` : 'Evaluate with AI'}
           </button>
         </div>
         {evaluateError && (

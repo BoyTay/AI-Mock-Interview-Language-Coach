@@ -5,6 +5,7 @@ import GradingPanel from '@/components/speaking/GradingPanel'
 import PracticePanel, { MAX_SECONDS } from '@/components/speaking/PracticePanel'
 import { useAudioRecorder } from '@/hooks/useAudioRecorder'
 import { usePrompt } from '@/hooks/usePrompt'
+import { useRetryCountdown } from '@/hooks/useRetryCountdown'
 
 export default function SpeakingCoach() {
   const promptState = usePrompt('speaking', fetchSpeakingPrompt)
@@ -13,6 +14,7 @@ export default function SpeakingCoach() {
   const [result, setResult] = useState(null)
   const [resultIsPrevious, setResultIsPrevious] = useState(false)
   const [evaluateError, setEvaluateError] = useState(null)
+  const countdown = useRetryCountdown()
   // A state flag only blocks after the next render; the ref stops a second click in the same tick.
   const inFlight = useRef(false)
 
@@ -21,6 +23,7 @@ export default function SpeakingCoach() {
     inFlight.current = true
     setPhase('grading')
     setEvaluateError(null)
+    countdown.clear()
     try {
       const graded = await evaluateSpeech({
         blob: recorder.blob,
@@ -33,7 +36,9 @@ export default function SpeakingCoach() {
       setPhase('graded')
     } catch (e) {
       // The recording stays on screen so the user can retry without speaking again.
-      setEvaluateError(describeSpeakingError(e))
+      const described = describeSpeakingError(e)
+      setEvaluateError(described)
+      countdown.start(described.retryAfter)
       setPhase('idle')
     } finally {
       inFlight.current = false
@@ -69,7 +74,8 @@ export default function SpeakingCoach() {
           promptState={promptState}
           recorder={recorder}
           phase={phase}
-          evaluateError={evaluateError}
+          evaluateError={evaluateError?.text(countdown.remaining)}
+          retryIn={countdown.secondsLeft}
           hasResult={Boolean(result)}
           onEvaluate={() => evaluate()}
           onRecordAgain={() => recordAgain()}

@@ -169,7 +169,7 @@ test('while starting it shows the preparing steps and can be cancelled', async (
 
 test('a failed start explains why, keeps the settings and offers to try again', async () => {
   startInterview.mockRejectedValueOnce(
-    Object.assign(new Error('x'), { response: { status: 429, data: {}, headers: { 'retry-after': '20' } } }),
+    Object.assign(new Error('x'), { response: { status: 503, data: { error: { code: 'AI_UNAVAILABLE' } }, headers: {} } }),
   )
   const user = renderSetup()
   await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
@@ -178,12 +178,27 @@ test('a failed start explains why, keeps the settings and offers to try again', 
   await user.click(start())
 
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent(/busy/i)
-  expect(alert).toHaveTextContent('20 seconds')
+  expect(alert).toHaveTextContent('Không bắt đầu được phiên phỏng vấn.')
+  expect(alert).toHaveTextContent('Dịch vụ AI tạm thời không phản hồi. Vui lòng thử lại sau ít phút. Các lựa chọn của bạn vẫn được giữ nguyên.')
   expect(screen.getByRole('radio', { name: '10' })).toBeChecked()
   expect(start()).toHaveTextContent('Try again')
 
   await user.click(start())
 
   expect(await screen.findByText('Room for session 7')).toBeInTheDocument()
+})
+
+test('a busy AI locks the start button until the wait is over', async () => {
+  startInterview.mockRejectedValueOnce(
+    Object.assign(new Error('x'), {
+      response: { status: 429, data: { error: { code: 'AI_BUSY', retry_after_seconds: 30 } }, headers: {} },
+    }),
+  )
+  const user = renderSetup()
+  await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
+
+  await user.click(start())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('AI đang quá tải. Vui lòng thử lại sau 30 giây.')
+  expect(screen.getByRole('button', { name: 'Thử lại sau 30s' })).toBeDisabled()
 })

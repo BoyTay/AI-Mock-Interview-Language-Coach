@@ -8,7 +8,9 @@ from google.genai import errors as genai_errors
 from app.core.config import Settings
 from app.core.errors import AppError, register_error_handlers
 from app.schemas.english import SubmissionType, WritingEvaluation
-from app.services.english_coach import Audio, EnglishCoach, GeminiLlm, LlmRateLimitError, build_english_coach
+from app.core.ai_errors import AiBusy, AiRejectedInput
+from app.services.english_coach import Audio, EnglishCoach, GeminiLlm, build_english_coach
+from app.services.gemini_gateway import GeminiGateway, QuotaMemory
 
 BAD_SENTENCE = "Many software company nowadays uses AI for automate testing process."
 ESSAY = f"{BAD_SENTENCE} This makes release cycles shorter. Teams must still review the output."
@@ -172,15 +174,13 @@ def test_retry_tells_the_model_what_was_wrong():
     assert "overall_band" in llm.calls[1][1]
 
 
-def test_rate_limit_maps_to_429_with_retry_after_and_is_not_retried():
-    coach, llm = coach_with(LlmRateLimitError(retry_after=42), evaluation_payload())
+def test_ai_busy_reaches_the_caller_and_is_not_retried():
+    coach, llm = coach_with(AiBusy(42), evaluation_payload())
 
-    with pytest.raises(AppError) as exc:
+    with pytest.raises(AiBusy) as exc:
         coach.evaluate(ESSAY, SubmissionType.IELTS_TASK2)
 
-    assert exc.value.status_code == 429
-    assert exc.value.code == "RATE_LIMITED"
-    assert exc.value.headers == {"Retry-After": "42"}
+    assert exc.value.retry_after == 42
     assert len(llm.calls) == 1
 
 
@@ -216,20 +216,20 @@ def test_prompt_demands_verbatim_quotes_and_keeps_submission_as_data():
     assert ESSAY in user
 
 
-def test_rate_limit_error_reaches_the_client_with_retry_after_header():
+def test_ai_busy_reaches_the_client_with_retry_after_header():
     app = FastAPI()
     register_error_handlers(app)
 
     @app.get("/limited")
     def limited():
-        coach = EnglishCoach(ScriptedLlm(LlmRateLimitError(retry_after=30)))
+        coach = EnglishCoach(ScriptedLlm(AiBusy(30)))
         return coach.evaluate(ESSAY, SubmissionType.IELTS_TASK2)
 
     response = TestClient(app).get("/limited")
 
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "30"
-    assert response.json()["error"]["code"] == "RATE_LIMITED"
+    assert response.json()["error"]["code"] == "AI_BUSY"
 
 
 class FakeGenaiClient:
@@ -249,10 +249,19 @@ class FakeResult:
         self.text = text
 
 
+def gateway_for(client) -> GeminiGateway:
+    """A gateway that never really sleeps and keeps its own quota memory."""
+    return GeminiGateway(client, sleep=lambda _: None, quota_memory=QuotaMemory())
+
+
+def adapter(client, **kwargs) -> GeminiLlm:
+    return GeminiLlm(gateway_for(client), model=kwargs.pop("model", "gemini-test"), operation="writing_eval", **kwargs)
+
+
 def test_gemini_adapter_requests_low_temperature_json_with_schema():
     client = FakeGenaiClient(result=FakeResult('{"ok": true}'))
 
-    text = GeminiLlm(client, model="gemini-test")("SYSTEM", "USER")
+    text = adapter(client)("SYSTEM", "USER")
 
     config = client.kwargs["config"]
     assert text == '{"ok": true}'
@@ -267,7 +276,7 @@ def test_gemini_adapter_requests_low_temperature_json_with_schema():
 def test_gemini_adapter_sends_audio_as_an_inline_part_before_the_prompt():
     client = FakeGenaiClient(result=FakeResult('{"ok": true}'))
 
-    GeminiLlm(client, model="gemini-test")("SYSTEM", "USER", Audio(b"abc", "audio/webm"))
+    adapter(client)("SYSTEM", "USER", Audio(b"abc", "audio/webm"))
 
     audio_part, prompt = client.kwargs["contents"]
     assert audio_part.inline_data.data == b"abc"
@@ -275,21 +284,21 @@ def test_gemini_adapter_sends_audio_as_an_inline_part_before_the_prompt():
     assert prompt == "USER"
 
 
-def test_gemini_adapter_maps_429_to_rate_limit_error():
+def test_gemini_adapter_maps_429_to_ai_busy():
     error = genai_errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
-    llm = GeminiLlm(FakeGenaiClient(error=error), model="gemini-test")
+    llm = adapter(FakeGenaiClient(error=error))
 
-    with pytest.raises(LlmRateLimitError) as exc:
+    with pytest.raises(AiBusy) as exc:
         llm("SYSTEM", "USER")
 
     assert exc.value.retry_after > 0
 
 
-def test_gemini_adapter_does_not_swallow_other_errors():
+def test_gemini_adapter_maps_other_400s_to_rejected_input():
     error = genai_errors.ClientError(400, {"error": {"code": 400, "message": "bad", "status": "INVALID_ARGUMENT"}})
-    llm = GeminiLlm(FakeGenaiClient(error=error), model="gemini-test")
+    llm = adapter(FakeGenaiClient(error=error))
 
-    with pytest.raises(genai_errors.ClientError):
+    with pytest.raises(AiRejectedInput):
         llm("SYSTEM", "USER")
 
 
@@ -312,21 +321,21 @@ def test_factory_builds_a_coach_for_the_configured_model():
     assert coach.llm.model == "gemini-test"
 
 
-def test_gemini_server_error_reaches_the_client_as_503_with_retry_after():
+def test_gemini_server_error_reaches_the_client_as_503_without_details():
     error = genai_errors.ServerError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
     app = FastAPI()
     register_error_handlers(app)
 
     @app.get("/overloaded")
     def overloaded():
-        coach = EnglishCoach(GeminiLlm(FakeGenaiClient(error=error), model="gemini-test"))
+        coach = EnglishCoach(adapter(FakeGenaiClient(error=error)))
         return coach.evaluate(ESSAY, SubmissionType.IELTS_TASK2)
 
     response = TestClient(app).get("/overloaded")
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "AI_UNAVAILABLE"
-    assert int(response.headers["Retry-After"]) > 0
+    assert "Retry-After" not in response.headers
     assert "high demand" not in response.text
 
 
@@ -341,6 +350,6 @@ def test_gemini_adapter_can_be_pointed_at_another_response_schema():
 
     client = FakeGenaiClient(result=FakeResult("{}"))
 
-    GeminiLlm(client, model="m", schema=InterviewEvaluation)("SYSTEM", "USER")
+    adapter(client, model="m", schema=InterviewEvaluation)("SYSTEM", "USER")
 
     assert client.kwargs["config"].response_schema is InterviewEvaluation

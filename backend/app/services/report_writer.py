@@ -1,9 +1,7 @@
-from google import genai
-
 from app.core.config import Settings
-from app.core.errors import AppError
 from app.schemas.interview import ReportSynthesis
 from app.services.english_coach import GeminiLlm, Llm
+from app.services.gemini_gateway import build_gateway
 from app.services.interview_report import QuestionGroup
 from app.services.llm_json import MAX_RETRIES, call_json
 
@@ -73,7 +71,6 @@ class ReportWriter:
 
 
 def build_report_writer(settings: Settings) -> ReportWriter:
-    if not settings.gemini_api_key:
-        raise AppError(503, "AI_NOT_CONFIGURED", "GEMINI_API_KEY is not set")
-    client = genai.Client(api_key=settings.gemini_api_key)
-    return ReportWriter(GeminiLlm(client, settings.gemini_model, schema=ReportSynthesis))
+    return ReportWriter(
+        GeminiLlm(build_gateway(settings), settings.gemini_model, operation="report", schema=ReportSynthesis)
+    )

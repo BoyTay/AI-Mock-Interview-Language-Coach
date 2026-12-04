@@ -1,8 +1,7 @@
 import time
 from collections.abc import Callable
 
-from google.genai import errors as genai_errors
-
+from app.core.ai_errors import AiBusy, AiError, AiUnavailable
 from app.core.errors import AppError
 from app.services.ai_interviewer import Interviewer, Turn
 from app.services.english_coach import Llm
@@ -33,18 +32,21 @@ def _evaluate(sample: InterviewSample, llm: _CountingLlm, sleep: Callable[[float
     while True:
         try:
             evaluation = interviewer.evaluate(_turn(sample))
-        except AppError as exc:
-            if exc.code == "RATE_LIMITED" and not rate_limit_waited:
+        except AiBusy as exc:
+            if not rate_limit_waited:
                 rate_limit_waited = True  # wait out the limit once, then try this answer again
-                sleep(float((exc.headers or {}).get("Retry-After", 30)))
+                sleep(float(exc.retry_after or 30))
                 continue
             return InterviewResult(sample, None, llm.calls, error=exc.code)
-        except genai_errors.ServerError as exc:
+        except AiUnavailable as exc:
+            # The gateway already retried; give an overloaded model a little longer before giving up.
             if overload_retries < MAX_OVERLOAD_RETRIES:
                 overload_retries += 1
                 sleep(OVERLOAD_WAIT_SECONDS)
                 continue
-            return InterviewResult(sample, None, llm.calls, error=f"UPSTREAM_{exc.code}")
+            return InterviewResult(sample, None, llm.calls, error=exc.code)
+        except (AiError, AppError) as exc:  # quota used up, timeout, unusable replies...
+            return InterviewResult(sample, None, llm.calls, error=exc.code)
         except Exception as exc:  # one bad answer must not lose the rest of the run
             return InterviewResult(sample, None, llm.calls, error=type(exc).__name__)
         return InterviewResult(sample, evaluation, llm.calls)

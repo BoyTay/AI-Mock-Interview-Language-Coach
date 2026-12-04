@@ -30,38 +30,33 @@ test('evaluateEssay posts the essay with a timeout long enough for the AI', asyn
   )
 })
 
-test('a network failure says the essay is kept', () => {
-  const message = describeError(Object.assign(new Error('Network Error'), { request: {} }))
-  expect(message).toMatch(/connect to the server/i)
-  expect(message).toMatch(/essay is safe/i)
+test('errors are described in Vietnamese and say the essay is kept', () => {
+  const described = describeError(httpError(429, { error: { code: 'AI_BUSY', retry_after_seconds: 30 } }))
+  expect(described.retryAfter).toBe(30)
+  expect(described.text()).toBe('AI đang quá tải. Vui lòng thử lại sau 30 giây. Bài viết của bạn vẫn được giữ nguyên.')
+  expect(describeError(Object.assign(new Error('Network Error'), { request: {} })).text()).toBe(
+    'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại. Bài viết của bạn vẫn được giữ nguyên.',
+  )
 })
 
-test('a rate limit tells the user how long to wait', () => {
-  const message = describeError(httpError(429, { error: { code: 'RATE_LIMITED' } }, { 'retry-after': '30' }))
-  expect(message).toMatch(/busy/i)
-  expect(message).toContain('30 seconds')
+test('a per-user limit names the limit', () => {
+  const described = describeError(
+    httpError(429, { error: { code: 'DAILY_LIMIT_REACHED', retry_after_seconds: 7200, limit: 50 } }),
+  )
+  expect(described.text()).toBe(
+    'Bạn đã dùng hết 50 lượt chấm bằng AI trong 24 giờ qua. Thử lại sau khoảng 2 giờ. Bài viết của bạn vẫn được giữ nguyên.',
+  )
 })
 
-test('a rate limit without Retry-After still gives a friendly message', () => {
-  expect(describeError(httpError(429))).toMatch(/busy.*try again in a moment/i)
-})
-
-test('an unavailable AI service says it is temporarily down and the essay is safe', () => {
-  const message = describeError(httpError(503, { error: { code: 'AI_UNAVAILABLE' } }, { 'retry-after': '30' }))
-  expect(message).toMatch(/temporarily unavailable/i)
-  expect(message).toMatch(/essay is safe/i)
-})
-
-test('an unusable AI answer asks the user to retry', () => {
-  expect(describeError(httpError(502, { error: { code: 'AI_INVALID_RESPONSE' } }))).toMatch(/try again/i)
-})
-
-test('a validation error shows the server message', () => {
-  expect(describeError(httpError(422, { error: { code: 'VALIDATION_ERROR', message: 'Essay too short' } }))).toContain(
-    'Essay too short',
+test('an empty essay and other validation errors have their own text', () => {
+  expect(describeError(httpError(422, { error: { code: 'EMPTY_SUBMISSION' } })).text()).toBe(
+    'Bài viết đang trống. Hãy viết bài rồi gửi lại.',
+  )
+  expect(describeError(httpError(422, { error: { code: 'VALIDATION_ERROR' } })).text()).toBe(
+    'Nội dung gửi lên chưa hợp lệ. Hãy kiểm tra lại rồi gửi lại.',
   )
 })
 
 test('anything else falls back to a generic message', () => {
-  expect(describeError(httpError(500))).toMatch(/something went wrong/i)
+  expect(describeError(httpError(500)).text()).toBe('Đã có lỗi xảy ra. Vui lòng thử lại.')
 })

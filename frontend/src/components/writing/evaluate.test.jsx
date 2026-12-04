@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { evaluateEssay, fetchPrompt } from '@/api/writing'
@@ -136,7 +136,7 @@ test('a network error shows a friendly message and keeps the essay', async () =>
   await typeEssay(user)
   await user.click(evaluateButton())
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(/connect to the server/i)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Không kết nối được tới máy chủ')
   expect(essayBox().value).toBe(ESSAY)
   expect(evaluateButton()).toBeEnabled()
 })
@@ -149,7 +149,7 @@ test('a rate limit shows how long to wait and keeps the essay', async () => {
   await typeEssay(user)
   await user.click(evaluateButton())
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('20 seconds')
+  expect(await screen.findByRole('alert')).toHaveTextContent('20 giây')
   expect(essayBox().value).toBe(ESSAY)
 })
 
@@ -164,4 +164,39 @@ test('a later success clears the earlier error', async () => {
 
   expect(await screen.findByRole('img', { name: 'Overall band 6.5' })).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('an AI_BUSY error is shown in Vietnamese and locks the button until the wait is over', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    evaluateEssay.mockRejectedValueOnce(
+      Object.assign(new Error('429'), {
+        response: { status: 429, data: { error: { code: 'AI_BUSY', retry_after_seconds: 3 } }, headers: {} },
+      }),
+    )
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<MemoryRouter><WritingCoach /></MemoryRouter>)
+    await user.click(screen.getByRole('button', { name: 'Tech Daily Standup' }))
+    await screen.findByText(STANDUP.prompt)
+    await typeEssay(user)
+
+    await user.click(evaluateButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'AI đang quá tải. Vui lòng thử lại sau 3 giây. Bài viết của bạn vẫn được giữ nguyên.',
+    )
+    const locked = screen.getByRole('button', { name: 'Thử lại sau 3s' })
+    expect(locked).toBeDisabled()
+    expect(essayBox()).toHaveValue(ESSAY)
+
+    await act(() => vi.advanceTimersByTime(3000))
+
+    expect(evaluateButton()).toBeEnabled()
+    expect(evaluateButton()).toHaveTextContent('Evaluate with AI')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Bạn có thể thử lại ngay bây giờ. Bài viết của bạn vẫn được giữ nguyên.',
+    )
+  } finally {
+    vi.useRealTimers()
+  }
 })

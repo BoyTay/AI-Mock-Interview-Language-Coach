@@ -1,13 +1,12 @@
 from dataclasses import dataclass
 
-from google import genai
-from google.genai import errors as genai_errors
-
+from app.core.ai_errors import AiRejectedInput
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.english import MarkKind, PlacedMark, SpeakingEvaluation, SpeechMark
 from app.services import speaking_prompts
 from app.services.english_coach import MAX_RETRIES, Audio, GeminiLlm, Llm, _squash
+from app.services.gemini_gateway import build_gateway
 from app.services.llm_json import call_json
 from app.services.transcript_marks import (
     MarkPlacementError,
@@ -126,10 +125,10 @@ class SpeakingCoach:
                 audio=audio,
                 check=check,
             )
-        except genai_errors.ClientError as exc:
+        except AiRejectedInput as exc:
             # A 400 means Gemini could not take the recording (corrupt, truncated, or a format it refuses).
             # The speaker can fix that by recording again, so say so instead of failing with a 500.
-            if exc.code == 400:
+            if exc.http_status == 400:
                 raise AppError(
                     422, "AUDIO_UNREADABLE", "We could not read this recording. Please record again."
                 ) from exc
@@ -155,7 +154,6 @@ class SpeakingCoach:
 
 
 def build_speaking_coach(settings: Settings) -> SpeakingCoach:
-    if not settings.gemini_api_key:
-        raise AppError(503, "AI_NOT_CONFIGURED", "GEMINI_API_KEY is not set")
-    client = genai.Client(api_key=settings.gemini_api_key)
-    return SpeakingCoach(GeminiLlm(client, settings.gemini_model, schema=SpeakingEvaluation))
+    return SpeakingCoach(
+        GeminiLlm(build_gateway(settings), settings.gemini_model, operation="speaking_eval", schema=SpeakingEvaluation)
+    )

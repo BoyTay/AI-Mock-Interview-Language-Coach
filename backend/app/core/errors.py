@@ -4,12 +4,11 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from google.genai import errors as genai_errors
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-logger = logging.getLogger("app.errors")
+from app.core.ai_errors import AiError, AiNotConfigured, AiRejectedInput
 
-AI_RETRY_AFTER_SECONDS = 30
+logger = logging.getLogger("app.errors")
 
 
 class AppError(Exception):
@@ -29,10 +28,13 @@ def error_response(
     message: str,
     details: list | None = None,
     headers: dict[str, str] | None = None,
+    extra: dict | None = None,
 ) -> JSONResponse:
     body: dict = {"code": code, "message": message}
     if details is not None:
         body["details"] = details
+    if extra:
+        body.update(extra)
     return JSONResponse(status_code=status_code, content={"error": body}, headers=headers)
 
 
@@ -57,16 +59,18 @@ def register_error_handlers(app: FastAPI) -> None:
         ]
         return error_response(422, "VALIDATION_ERROR", "Request validation failed", details)
 
-    @app.exception_handler(genai_errors.ServerError)
-    async def handle_ai_unavailable(_: Request, exc: genai_errors.ServerError):
-        # Gemini is overloaded or down (5xx). Not our bug and not worth a 500; the client can retry.
-        logger.warning("Gemini server error %s", exc.code)
-        return error_response(
-            503,
-            "AI_UNAVAILABLE",
-            "The AI service is temporarily unavailable. Try again shortly.",
-            headers={"Retry-After": str(AI_RETRY_AFTER_SECONDS)},
-        )
+    @app.exception_handler(AiError)
+    async def handle_ai_error(_: Request, exc: AiError):
+        # A misconfigured key or a refused request needs a person to look; the rest is Gemini having a moment.
+        level = logging.ERROR if isinstance(exc, (AiNotConfigured, AiRejectedInput)) else logging.WARNING
+        logger.log(level, "ai_error", extra={"error_kind": type(exc).__name__, "code": exc.code,
+                                             "retry_after_s": exc.retry_after})
+        extra = dict(exc.body_extra)
+        headers = None
+        if exc.retry_after:
+            extra["retry_after_seconds"] = exc.retry_after
+            headers = {"Retry-After": str(exc.retry_after)}
+        return error_response(exc.status_code, exc.code, exc.message, headers=headers, extra=extra)
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(_: Request, exc: Exception):
