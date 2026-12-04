@@ -1,10 +1,10 @@
 import pytest
-from google.genai import errors as genai_errors
 
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.english import SpeakingEvaluation
-from app.services.english_coach import Audio, LlmRateLimitError
+from app.core.ai_errors import AiBusy, AiNotConfigured, AiRejectedInput
+from app.services.english_coach import Audio
 from app.services.speaking_coach import SpeakingCoach, build_speaking_coach
 from tests.speaking_helpers import TRANSCRIPT as T
 from tests.speaking_helpers import ScriptedAudioLlm, speaking_payload
@@ -93,9 +93,8 @@ def test_empty_transcript_is_no_speech_detected_after_one_call():
     assert len(llm.calls) == 1
 
 
-def test_gemini_400_is_audio_unreadable():
-    error = genai_errors.ClientError(400, {"error": {"code": 400, "message": "bad audio", "status": "INVALID_ARGUMENT"}})
-    coach, _ = coach_with(error)
+def test_voice_rejected_input_is_audio_unreadable():
+    coach, _ = coach_with(AiRejectedInput(400))
 
     with pytest.raises(AppError) as exc:
         coach.evaluate(AUDIO, "p")
@@ -104,22 +103,20 @@ def test_gemini_400_is_audio_unreadable():
     assert exc.value.message == "We could not read this recording. Please record again."
 
 
-def test_other_gemini_client_errors_propagate():
-    error = genai_errors.ClientError(403, {"error": {"code": 403, "message": "no", "status": "PERMISSION_DENIED"}})
-    coach, _ = coach_with(error)
+def test_other_ai_errors_propagate():
+    coach, _ = coach_with(AiNotConfigured())
 
-    with pytest.raises(genai_errors.ClientError):
+    with pytest.raises(AiNotConfigured):
         coach.evaluate(AUDIO, "p")
 
 
-def test_rate_limit_is_429_with_retry_after():
-    coach, _ = coach_with(LlmRateLimitError(42))
+def test_ai_busy_reaches_the_caller_unchanged():
+    coach, _ = coach_with(AiBusy(42))
 
-    with pytest.raises(AppError) as exc:
+    with pytest.raises(AiBusy) as exc:
         coach.evaluate(AUDIO, "p")
 
-    assert exc.value.status_code == 429 and exc.value.code == "RATE_LIMITED"
-    assert exc.value.headers == {"Retry-After": "42"}
+    assert exc.value.retry_after == 42
 
 
 def test_build_without_key_is_503():

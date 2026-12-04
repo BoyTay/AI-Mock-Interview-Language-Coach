@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     # Must output 768 dimensions to fit question_bank.embedding.
     gemini_embedding_model: str = "gemini-embedding-001"
+    # Longest wait for one Gemini call: text-only, and with a recording attached (longer to process).
+    gemini_timeout_seconds: float = Field(default=45, gt=0)
+    gemini_audio_timeout_seconds: float = Field(default=100, gt=0)
     # Comma-separated list of browser origins allowed to call the API.
     cors_origins: str = "http://localhost:5173"
     # Where spoken answers are stored. Compose mounts the audio_uploads volume here.

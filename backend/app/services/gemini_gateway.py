@@ -26,6 +26,8 @@ import httpx
 from google.genai import errors as genai_errors
 from google.genai import types
 
+from app.core.config import Settings
+from app.core.errors import AppError
 from app.core.ai_errors import (
     AiBusy,
     AiError,
@@ -391,6 +393,18 @@ class GeminiGateway:
         if isinstance(error, (AiNotConfigured, AiRejectedInput)):
             level = logging.ERROR
         logger.log(level, "gemini_call", extra=fields)
+
+
+def build_gateway(settings: Settings) -> GeminiGateway:
+    """The gateway for the configured API key; 503 AI_NOT_CONFIGURED when there is none."""
+    if not settings.gemini_api_key:
+        raise AppError(503, "AI_NOT_CONFIGURED", "GEMINI_API_KEY is not set")
+    from google import genai
+
+    config = GatewayConfig(
+        timeout_s=settings.gemini_timeout_seconds, audio_timeout_s=settings.gemini_audio_timeout_seconds
+    )
+    return GeminiGateway(genai.Client(api_key=settings.gemini_api_key), config)
 
 
 def _with_timeout(config, timeout_s: float):

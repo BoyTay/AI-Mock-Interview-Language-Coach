@@ -11,7 +11,7 @@ from app.main import app
 from app.models import SpeakingSubmission, UserProfile
 from app.services.audio_probe import AudioProbeUnavailable, AudioUnreadable
 from app.services.audio_store import MAX_AUDIO_BYTES, AudioStore
-from app.services.english_coach import LlmRateLimitError
+from app.core.ai_errors import AiBusy
 from app.services.speaking_coach import SpeakingCoach
 from app.services.speaking_prompts import PROMPTS, SPEAKING_PROMPT_VERSION
 from tests.interview_helpers import mp4_bytes, webm_bytes
@@ -288,13 +288,14 @@ def test_no_speech_is_422_and_nothing_is_stored(client, db_session, speaking_sto
     assert profile(db_session).streak_days in (None, 0)
 
 
-def test_rate_limit_is_429_with_retry_after_and_nothing_is_stored(client, db_session, speaking_store, use_llm):
-    use_llm(LlmRateLimitError(7))
+def test_ai_busy_is_429_with_retry_after_and_nothing_is_stored(client, db_session, speaking_store, use_llm):
+    use_llm(AiBusy(7))
 
     response = evaluate(client)
 
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "7"
+    assert response.json()["error"]["code"] == "AI_BUSY"
     assert db_session.scalars(select(SpeakingSubmission)).all() == []
     assert stored_files(speaking_store) == []
 

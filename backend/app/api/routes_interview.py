@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
@@ -22,10 +23,18 @@ from app.schemas.interview import (
 from app.services import interview_service
 from app.services.ai_interviewer import Interviewer, Turn, build_interviewer
 from app.services.audio_store import AudioStore
+from app.services.gemini_gateway import ai_request
 from app.services.rag_service import RagService, build_rag_service
 from app.services.report_writer import ReportWriter, build_report_writer
 
 router = APIRouter(prefix="/interviews", tags=["interviews"])
+
+# Seconds each AI request may spend, counted from its arrival: a little under the frontend's timeouts
+# (60 s start, 90 s text answer and finish, 120 s voice answer).
+START_BUDGET_S = 50
+ANSWER_TEXT_BUDGET_S = 80
+ANSWER_VOICE_BUDGET_S = 110
+FINISH_BUDGET_S = 80
 
 
 class _LazyRag:
@@ -66,7 +75,10 @@ def start_interview(
     db: Session = Depends(get_db),
     rag: RagService = Depends(get_rag_service),
 ) -> StartInterviewOut:
-    return interview_service.start_interview(db, get_default_profile(db), rag, payload)
+    started = time.monotonic()
+    profile = get_default_profile(db)
+    with ai_request(user_id=profile.id, budget_s=START_BUDGET_S, started_at=started):
+        return interview_service.start_interview(db, profile, rag, payload)
 
 
 # A spoken answer may run to 3:00; a few seconds of slack cover the recorder's timer ticks.
@@ -133,27 +145,31 @@ async def answer_question(
     probe: AudioProbe = Depends(get_audio_probe),
 ) -> AnswerOut:
     """Answer the pending question with text (JSON `{"answer": ...}`) or by voice (multipart field `audio`)."""
+    started = time.monotonic()
     if _is_multipart(request):
         data, mime_type = await read_audio_field(await open_form(request))
         await run_in_threadpool(measure, probe, data, max_seconds=MAX_ANSWER_SECONDS, max_label="3:00")
         return await run_in_threadpool(
-            _submit_voice, db, interviewer, store, session_id, data, mime_type
+            _submit_voice, db, interviewer, store, session_id, data, mime_type, started
         )
     payload = await _read_json_answer(request)
     # The model call can take many seconds: run the blocking service off the event loop.
-    return await run_in_threadpool(_submit_text, db, interviewer, session_id, payload.answer)
+    return await run_in_threadpool(_submit_text, db, interviewer, session_id, payload.answer, started)
 
 
-def _submit_text(db: Session, interviewer: Interviewer, session_id: int, answer: str) -> AnswerOut:
-    return interview_service.submit_answer(db, get_default_profile(db), interviewer, session_id, answer)
+def _submit_text(db: Session, interviewer: Interviewer, session_id: int, answer: str, started: float) -> AnswerOut:
+    profile = get_default_profile(db)
+    with ai_request(user_id=profile.id, budget_s=ANSWER_TEXT_BUDGET_S, started_at=started):
+        return interview_service.submit_answer(db, profile, interviewer, session_id, answer)
 
 
 def _submit_voice(
-    db: Session, interviewer: Interviewer, store: AudioStore, session_id: int, data: bytes, mime_type: str
+    db: Session, interviewer: Interviewer, store: AudioStore, session_id: int, data: bytes, mime_type: str,
+    started: float,
 ) -> AnswerOut:
-    return interview_service.submit_voice_answer(
-        db, get_default_profile(db), interviewer, store, session_id, data, mime_type
-    )
+    profile = get_default_profile(db)
+    with ai_request(user_id=profile.id, budget_s=ANSWER_VOICE_BUDGET_S, started_at=started):
+        return interview_service.submit_voice_answer(db, profile, interviewer, store, session_id, data, mime_type)
 
 
 @router.get("/{session_id}/answers/{message_id}/audio")
@@ -176,7 +192,10 @@ def finish_interview(
     db: Session = Depends(get_db),
     writer: ReportWriter = Depends(get_report_writer),
 ) -> InterviewReport:
-    return interview_service.finish_interview(db, get_default_profile(db), writer, session_id)
+    started = time.monotonic()
+    profile = get_default_profile(db)
+    with ai_request(user_id=profile.id, budget_s=FINISH_BUDGET_S, started_at=started):
+        return interview_service.finish_interview(db, profile, writer, session_id)
 
 
 @router.get("/{session_id}/report", response_model=InterviewReport)

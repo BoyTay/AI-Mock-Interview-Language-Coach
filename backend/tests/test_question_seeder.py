@@ -2,6 +2,9 @@ import re
 
 import pytest
 from google.genai import errors as genai_errors
+
+from app.core.ai_errors import AiBusy, AiQuotaExhausted, AiRejectedInput
+from app.services.gemini_gateway import GeminiGateway, QuotaMemory
 from google.genai import types
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import create_engine, func, select
@@ -36,11 +39,11 @@ class _FlakyEmbedder:
     def __call__(self, texts):
         self.calls += 1
         if self.calls <= self.failures:
-            raise question_seeder.EmbeddingRateLimited()
+            raise AiBusy(5)
         return [[0.0] * 3 for _ in texts]
 
 
-def test_backoff_retries_a_rate_limited_batch_with_doubling_waits():
+def test_backoff_waits_out_a_busy_api_and_retries_the_batch():
     embedder = _FlakyEmbedder(failures=3)
     waits = []
 
@@ -50,7 +53,18 @@ def test_backoff_retries_a_rate_limited_batch_with_doubling_waits():
 
     assert len(vectors) == 2
     assert embedder.calls == 4
-    assert waits == [2.0, 4.0, 8.0]
+    assert waits == [5, 5, 5]
+
+
+def test_backoff_does_not_wait_out_a_used_up_daily_quota():
+    def embedder(texts):
+        raise AiQuotaExhausted(61200)
+
+    waits = []
+    with pytest.raises(AiQuotaExhausted):
+        question_seeder.embed_with_backoff(embedder, ["a"], sleep=waits.append)
+
+    assert waits == []
 
 
 def test_backoff_prefers_the_retry_after_the_server_asked_for():
@@ -59,7 +73,7 @@ def test_backoff_prefers_the_retry_after_the_server_asked_for():
     def embedder(texts):
         calls.append(1)
         if len(calls) == 1:
-            raise question_seeder.EmbeddingRateLimited(retry_after=30)
+            raise AiBusy(30)
         return [[0.0]]
 
     waits = []
@@ -71,7 +85,7 @@ def test_backoff_prefers_the_retry_after_the_server_asked_for():
 def test_backoff_gives_up_after_max_retries():
     embedder = _FlakyEmbedder(failures=99)
 
-    with pytest.raises(question_seeder.EmbeddingRateLimited):
+    with pytest.raises(AiBusy):
         question_seeder.embed_with_backoff(embedder, ["a"], max_retries=2, sleep=lambda s: None)
 
     assert embedder.calls == 3
@@ -216,10 +230,14 @@ class _FakeClient:
         self.models = _FakeModels(error)
 
 
+def _gateway(client) -> GeminiGateway:
+    return GeminiGateway(client, sleep=lambda _: None, quota_memory=QuotaMemory())
+
+
 def test_gemini_embedder_asks_for_document_embeddings_of_the_column_size():
     client = _FakeClient()
 
-    vectors = question_seeder.GeminiEmbedder(client, "text-embedding-004")(["a", "b"])
+    vectors = question_seeder.GeminiEmbedder(_gateway(client), "text-embedding-004")(["a", "b"])
 
     kwargs = client.models.kwargs
     assert kwargs["model"] == "text-embedding-004"
@@ -229,23 +247,23 @@ def test_gemini_embedder_asks_for_document_embeddings_of_the_column_size():
     assert [v[0] for v in vectors] == [0.0, 1.0]
 
 
-def test_gemini_embedder_turns_a_429_into_a_rate_limit_signal():
+def test_gemini_embedder_turns_a_429_into_ai_busy():
     error = genai_errors.ClientError(429, {"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}})
 
-    with pytest.raises(question_seeder.EmbeddingRateLimited):
-        question_seeder.GeminiEmbedder(_FakeClient(error), "m")(["a"])
+    with pytest.raises(AiBusy):
+        question_seeder.GeminiEmbedder(_gateway(_FakeClient(error)), "m")(["a"])
 
 
 def test_gemini_embedder_lets_other_api_errors_through():
     error = genai_errors.ClientError(400, {"error": {"code": 400, "message": "bad", "status": "INVALID_ARGUMENT"}})
 
-    with pytest.raises(genai_errors.ClientError):
-        question_seeder.GeminiEmbedder(_FakeClient(error), "m")(["a"])
+    with pytest.raises(AiRejectedInput):
+        question_seeder.GeminiEmbedder(_gateway(_FakeClient(error)), "m")(["a"])
 
 
 def test_gemini_embedder_can_embed_queries_instead_of_documents():
     client = _FakeClient()
 
-    question_seeder.GeminiEmbedder(client, "m", task_type="RETRIEVAL_QUERY")(["a"])
+    question_seeder.GeminiEmbedder(_gateway(client), "m", task_type="RETRIEVAL_QUERY")(["a"])
 
     assert client.models.kwargs["config"].task_type == "RETRIEVAL_QUERY"

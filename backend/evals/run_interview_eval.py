@@ -13,9 +13,9 @@ from pathlib import Path
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")  # Settings requires it; this script never touches the database
 
-from google import genai  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
+from app.services.gemini_gateway import build_gateway  # noqa: E402
 from app.services import ai_interviewer  # noqa: E402
 from app.services.english_coach import GeminiLlm  # noqa: E402
 from app.schemas.interview import InterviewEvaluation  # noqa: E402
@@ -40,7 +40,7 @@ def main() -> None:
     if not samples:
         raise SystemExit(f"No sample matches {args.only}. Ids: {', '.join(s.id for s in SAMPLES)}")
 
-    llm = GeminiLlm(genai.Client(api_key=settings.gemini_api_key), settings.gemini_model, schema=InterviewEvaluation)
+    llm = GeminiLlm(build_gateway(settings), settings.gemini_model, operation="interview_eval", schema=InterviewEvaluation)
     header = f"Prompt version {ai_interviewer.PROMPT_VERSION} | model {settings.gemini_model} | {len(samples)} answers"
     print(header, flush=True)
     results = run_samples(samples, llm, delay=args.delay)

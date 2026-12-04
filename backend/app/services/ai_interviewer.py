@@ -1,12 +1,11 @@
 from dataclasses import dataclass
 
-from google import genai
-from google.genai import errors as genai_errors
-
+from app.core.ai_errors import AiRejectedInput
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.interview import InterviewEvaluation, VoiceEvaluation
 from app.services.english_coach import Audio, GeminiLlm, Llm
+from app.services.gemini_gateway import build_gateway
 from app.services.llm_json import MAX_RETRIES, call_json
 
 
@@ -119,10 +118,10 @@ class Interviewer:
                 self.max_retries,
                 audio=audio,
             )
-        except genai_errors.ClientError as exc:
+        except AiRejectedInput as exc:
             # A 400 here means Gemini could not take the recording (corrupt, truncated, or a format it refuses).
             # The candidate can fix that by recording again, so say so instead of failing with a 500.
-            if exc.code == 400:
+            if exc.http_status == 400:
                 raise AppError(
                     422, "AUDIO_UNREADABLE", "The AI could not read the recording. Please record your answer again."
                 ) from exc
@@ -130,10 +129,8 @@ class Interviewer:
 
 
 def build_interviewer(settings: Settings) -> Interviewer:
-    if not settings.gemini_api_key:
-        raise AppError(503, "AI_NOT_CONFIGURED", "GEMINI_API_KEY is not set")
-    client = genai.Client(api_key=settings.gemini_api_key)
+    gateway = build_gateway(settings)
     return Interviewer(
-        GeminiLlm(client, settings.gemini_model, schema=InterviewEvaluation),
-        voice_llm=GeminiLlm(client, settings.gemini_model, schema=VoiceEvaluation),
+        GeminiLlm(gateway, settings.gemini_model, operation="interview_eval", schema=InterviewEvaluation),
+        voice_llm=GeminiLlm(gateway, settings.gemini_model, operation="interview_voice_eval", schema=VoiceEvaluation),
     )

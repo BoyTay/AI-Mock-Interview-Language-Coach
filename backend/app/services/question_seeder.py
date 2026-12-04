@@ -3,11 +3,11 @@ import re
 import time
 from dataclasses import dataclass
 
-from google.genai import errors as genai_errors
 from google.genai import types
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.ai_errors import AiBusy
 from app.models.question_bank import EMBEDDING_DIM, QuestionBank
 
 
@@ -17,26 +17,19 @@ def content_hash(question_text: str) -> str:
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
 
-class EmbeddingRateLimited(Exception):
-    """The embedding API answered 429. `retry_after` is the server's hint in seconds, if any."""
-
-    def __init__(self, retry_after: float | None = None):
-        self.retry_after = retry_after
-        super().__init__("embedding API rate limited")
-
-
 def embed_with_backoff(embed, texts, *, max_retries=5, base_delay=2.0, sleep=time.sleep):
-    """Call `embed(texts)`, waiting and retrying while the API rate-limits us.
+    """Call `embed(texts)`, waiting and retrying while the API is busy (per-minute limit).
 
-    Waits `base_delay * 2**attempt` seconds unless the server named its own wait.
+    Waits the server's own `retry_after`, else `base_delay * 2**attempt` seconds. A used-up daily quota
+    (AiQuotaExhausted) is not waited out: it ends the run, and the batches already committed stay.
     """
     for attempt in range(max_retries + 1):
         try:
             return embed(texts)
-        except EmbeddingRateLimited as exc:
+        except AiBusy as exc:
             if attempt == max_retries:
                 raise
-            sleep(exc.retry_after if exc.retry_after is not None else base_delay * 2**attempt)
+            sleep(exc.retry_after or base_delay * 2**attempt)
 
 
 @dataclass
@@ -99,22 +92,18 @@ def category_counts(session: Session) -> dict[str, int]:
 
 
 class GeminiEmbedder:
-    """Embeds texts sized to the question_bank.embedding column.
+    """Embeds texts sized to the question_bank.embedding column, through the Gemini gateway.
 
-    Stored questions are RETRIEVAL_DOCUMENTs; a search text is a RETRIEVAL_QUERY.
+    Stored questions are RETRIEVAL_DOCUMENTs (operation embed_seed); a search text is a RETRIEVAL_QUERY (embed_query).
     """
 
-    def __init__(self, client, model: str, task_type: str = "RETRIEVAL_DOCUMENT"):
-        self.client = client
+    def __init__(self, gateway, model: str, task_type: str = "RETRIEVAL_DOCUMENT", operation: str = "embed_seed"):
+        self.gateway = gateway
         self.model = model
         self.task_type = task_type
+        self.operation = operation
 
     def __call__(self, texts: list[str]) -> list[list[float]]:
         config = types.EmbedContentConfig(task_type=self.task_type, output_dimensionality=EMBEDDING_DIM)
-        try:
-            response = self.client.models.embed_content(model=self.model, contents=texts, config=config)
-        except genai_errors.APIError as exc:
-            if exc.code == 429:
-                raise EmbeddingRateLimited() from exc
-            raise
+        response = self.gateway.embed(operation=self.operation, model=self.model, contents=texts, config=config)
         return [list(e.values) for e in response.embeddings]

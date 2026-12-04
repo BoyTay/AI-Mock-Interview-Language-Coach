@@ -1,8 +1,7 @@
 import json
 
-from google.genai import errors as genai_errors
 
-from app.services.english_coach import LlmRateLimitError
+from app.core.ai_errors import AiBusy, AiUnavailable
 from evals.runner import run_samples
 from evals.samples import SAMPLES
 from tests.test_english_coach import evaluation_payload
@@ -63,7 +62,7 @@ def test_a_failed_sample_is_recorded_and_the_run_continues():
 
 def test_a_rate_limit_is_waited_out_once_and_retried():
     sleeps = []
-    llm = FakeLlm(LlmRateLimitError(retry_after=7), payload_for(TWO[0]))
+    llm = FakeLlm(AiBusy(7), payload_for(TWO[0]))
 
     results = run_samples(TWO[:1], llm, delay=0, sleep=sleeps.append)
 
@@ -72,11 +71,11 @@ def test_a_rate_limit_is_waited_out_once_and_retried():
 
 
 def test_a_second_rate_limit_is_reported_as_a_failure():
-    llm = FakeLlm(LlmRateLimitError(retry_after=1), LlmRateLimitError(retry_after=1))
+    llm = FakeLlm(AiBusy(1), AiBusy(1))
 
     results = run_samples(TWO[:1], llm, delay=0, sleep=lambda s: None)
 
-    assert results[0].error == "RATE_LIMITED"
+    assert results[0].error == "AI_BUSY"
 
 
 def test_pauses_between_samples_but_not_after_the_last():
@@ -88,8 +87,8 @@ def test_pauses_between_samples_but_not_after_the_last():
     assert sleeps == [3]
 
 
-def overloaded() -> genai_errors.ServerError:
-    return genai_errors.ServerError(503, {"error": {"message": "overloaded", "status": "UNAVAILABLE"}})
+def overloaded() -> AiUnavailable:
+    return AiUnavailable()
 
 
 def test_an_overloaded_model_is_waited_out_and_retried():
@@ -108,7 +107,7 @@ def test_a_model_that_stays_down_is_recorded_as_a_failure_not_a_crash():
     results = run_samples(TWO, llm, delay=0, sleep=lambda s: None)
 
     assert results[0].band is None
-    assert results[0].error == "UPSTREAM_503"
+    assert results[0].error == "AI_UNAVAILABLE"
     assert results[1].band == 6.5
 
 

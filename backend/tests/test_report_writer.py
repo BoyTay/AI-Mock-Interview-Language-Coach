@@ -6,7 +6,7 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.interview import ReportSynthesis
 from app.services import interview_report, report_writer
-from app.services.english_coach import LlmRateLimitError
+from app.core.ai_errors import AiBusy
 
 PLAN = [
     {"id": 1, "category": "SQL", "difficulty": "MID", "question_text": "What is an index?", "reference_answer": "A sorted structure."},
@@ -142,14 +142,14 @@ def test_an_unusable_reply_is_retried_then_accepted():
     assert "previous reply" in llm.calls[1][1]
 
 
-def test_it_gives_up_with_502_and_maps_rate_limits_to_429():
+def test_it_gives_up_with_502_and_lets_ai_errors_through():
     with pytest.raises(AppError) as bad:
         report_writer.ReportWriter(ScriptedLlm("x", "x", "x"), max_retries=2).write("R", groups())
-    with pytest.raises(AppError) as limited:
-        report_writer.ReportWriter(ScriptedLlm(LlmRateLimitError(retry_after=9))).write("R", groups())
+    with pytest.raises(AiBusy) as limited:
+        report_writer.ReportWriter(ScriptedLlm(AiBusy(9))).write("R", groups())
 
     assert bad.value.status_code == 502
-    assert (limited.value.status_code, limited.value.headers) == (429, {"Retry-After": "9"})
+    assert limited.value.retry_after == 9
 
 
 def test_the_synthesis_schema_rejects_an_unknown_gap_level():

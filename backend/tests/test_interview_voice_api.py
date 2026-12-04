@@ -10,7 +10,7 @@ from app.core.errors import AppError
 from app.models import InterviewSession, SessionMessage, UserProfile
 from app.services.audio_probe import AudioUnreadable
 from app.services.audio_store import MAX_AUDIO_BYTES
-from app.services.english_coach import LlmRateLimitError
+from app.core.ai_errors import AiBusy
 from tests.interview_helpers import (
     answer,
     answer_voice,
@@ -248,7 +248,7 @@ def test_a_failed_model_call_stores_no_message_and_no_file_so_the_answer_can_be_
 
 
 def test_a_rate_limited_voice_answer_is_429_with_retry_after(client, db_session, rag, use_interviewer, audio_store):
-    use_interviewer(voice=[AppError(429, "RATE_LIMITED", "busy", headers={"Retry-After": "11"})])
+    use_interviewer(voice=[AiBusy(11)])
     session_id = start(client)["session_id"]
 
     response = answer_voice(client, session_id)

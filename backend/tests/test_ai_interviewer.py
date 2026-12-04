@@ -5,7 +5,8 @@ import pytest
 from app.core.errors import AppError
 from app.services import ai_interviewer
 from app.schemas.interview import VoiceEvaluation
-from app.services.english_coach import Audio, LlmRateLimitError
+from app.core.ai_errors import AiBusy, AiRejectedInput
+from app.services.english_coach import Audio
 
 
 def evaluation(**overrides):
@@ -134,15 +135,13 @@ def test_it_gives_up_with_502_after_the_retries():
     assert len(llm.calls) == 3
 
 
-def test_a_rate_limit_becomes_429_with_retry_after():
-    llm = ScriptedLlm(LlmRateLimitError(retry_after=12))
+def test_ai_busy_reaches_the_caller_unchanged():
+    llm = ScriptedLlm(AiBusy(12))
 
-    with pytest.raises(AppError) as exc:
+    with pytest.raises(AiBusy) as exc:
         ai_interviewer.Interviewer(llm).evaluate(turn())
 
-    assert exc.value.status_code == 429
-    assert exc.value.code == "RATE_LIMITED"
-    assert exc.value.headers == {"Retry-After": "12"}
+    assert exc.value.retry_after == 12
 
 
 def test_factory_refuses_to_run_without_an_api_key():
@@ -275,14 +274,13 @@ def test_a_fluency_score_out_of_range_is_retried_with_the_audio():
     assert llm.calls[1][2] is AUDIO
 
 
-def test_a_voice_rate_limit_becomes_429_with_retry_after():
-    llm = VoiceLlm(LlmRateLimitError(retry_after=9))
+def test_ai_busy_on_a_voice_answer_reaches_the_caller_unchanged():
+    llm = VoiceLlm(AiBusy(9))
 
-    with pytest.raises(AppError) as exc:
+    with pytest.raises(AiBusy) as exc:
         voice_interviewer(llm).evaluate_voice(turn(answer=""), AUDIO)
 
-    assert exc.value.status_code == 429
-    assert exc.value.headers == {"Retry-After": "9"}
+    assert exc.value.retry_after == 9
 
 
 def test_text_evaluation_still_uses_the_text_model_only():
@@ -318,22 +316,14 @@ def test_voice_prompt_wording_is_pinned_per_version():
     assert digest == VOICE_PROMPT_HASHES[ai_interviewer.VOICE_PROMPT_VERSION]
 
 
-def test_gemini_refusing_the_recording_asks_for_a_new_one_instead_of_a_500():
-    from google.genai import errors as genai_errors
-
-    error = genai_errors.ClientError(400, {"error": {"code": 400, "message": "bad audio", "status": "INVALID_ARGUMENT"}})
-
+def test_voice_rejected_input_is_audio_unreadable():
     with pytest.raises(AppError) as exc:
-        voice_interviewer(VoiceLlm(error)).evaluate_voice(turn(answer=""), AUDIO)
+        voice_interviewer(VoiceLlm(AiRejectedInput(400))).evaluate_voice(turn(answer=""), AUDIO)
 
     assert exc.value.status_code == 422
     assert exc.value.code == "AUDIO_UNREADABLE"
 
 
 def test_a_400_on_a_typed_answer_is_not_turned_into_an_audio_error():
-    from google.genai import errors as genai_errors
-
-    error = genai_errors.ClientError(400, {"error": {"code": 400, "message": "bad", "status": "INVALID_ARGUMENT"}})
-
-    with pytest.raises(genai_errors.ClientError):
-        ai_interviewer.Interviewer(ScriptedLlm(error)).evaluate(turn())
+    with pytest.raises(AiRejectedInput):
+        ai_interviewer.Interviewer(ScriptedLlm(AiRejectedInput(400))).evaluate(turn())

@@ -5,7 +5,7 @@ from typing import TypeVar
 from pydantic import BaseModel, ValidationError
 
 from app.core.errors import AppError
-from app.services.english_coach import Audio, Llm, LlmRateLimitError
+from app.services.english_coach import Audio, Llm
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -33,18 +33,11 @@ def call_json(
 ) -> T:
     """Ask the model for JSON that fits `schema`, re-asking with the problem spelled out when it does not.
 
-    `audio`, when given, goes to the model with every attempt. `check`, when given, runs on each reply that validates; a `ValueError` from it counts as a problem with the reply and its message goes to `retry_prompt`. A rate limit becomes a 429 with Retry-After; replies that stay unusable become a 502.
+    `audio`, when given, goes to the model with every attempt. `check`, when given, runs on each reply that validates; a `ValueError` from it counts as a problem with the reply and its message goes to `retry_prompt`. AI failures from the gateway propagate unchanged; replies that stay unusable become a 502.
     """
     for attempt in range(1, max_retries + 2):
-        try:
-            raw = llm(system, prompt) if audio is None else llm(system, prompt, audio)
-        except LlmRateLimitError as exc:
-            raise AppError(
-                429,
-                "RATE_LIMITED",
-                "The AI service is busy. Try again shortly.",
-                headers={"Retry-After": str(exc.retry_after)},
-            ) from exc
+        # AI failures are AiErrors from the gateway; they end the request as they are.
+        raw = llm(system, prompt) if audio is None else llm(system, prompt, audio)
         try:
             result = schema.model_validate_json(raw)
             if check is not None:

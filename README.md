@@ -72,19 +72,59 @@ docker compose up -d --build
 - Nạp ngân hàng câu hỏi kèm embedding (chạy lại an toàn, bỏ qua câu đã có): `docker compose exec backend python /scripts/seed_questions.py`
 - Kiểm tra truy xuất câu hỏi (RAG) với CSDL và Gemini thật: `docker compose exec backend python -m evals.run_rag_eval`
 - Phỏng vấn kỹ thuật trên giao diện: mở http://localhost:5173/interview, chọn vai trò, JD, số câu và độ khó rồi bấm "Start session". Phòng phỏng vấn chỉ nhận câu trả lời văn bản và code (chưa có giọng nói). Bấm "End Session" (có xác nhận) hoặc "Finish and view report" để xem báo cáo; từ báo cáo có thể thêm từng câu vào Mistake Flashcards. Phiên đang làm được giữ trong `sessionStorage` của tab nên F5 không mất.
-- Phỏng vấn kỹ thuật qua API (xem `/docs`): `POST /api/v1/interviews/start` (mặc định 6 câu, lấy theo hồ sơ + JD) rồi lặp `POST /api/v1/interviews/{id}/answer` với `{"answer": "..."}`. Mỗi câu chính có tối đa 2 câu xoáy; khi `session_complete` là `true` thì đã hết câu hỏi. Gặp `429 RATE_LIMITED` thì đợi `Retry-After` rồi gửi lại cùng câu trả lời (lượt lỗi không được lưu). Kết thúc bằng `POST /api/v1/interviews/{id}/finish` (được phép kết thúc sớm, chỉ chấm các câu đã trả lời; gọi lại sẽ trả đúng báo cáo cũ) và đọc lại báo cáo bằng `GET /api/v1/interviews/{id}/report`.
+- Phỏng vấn kỹ thuật qua API (xem `/docs`): `POST /api/v1/interviews/start` (mặc định 6 câu, lấy theo hồ sơ + JD) rồi lặp `POST /api/v1/interviews/{id}/answer` với `{"answer": "..."}`. Mỗi câu chính có tối đa 2 câu xoáy; khi `session_complete` là `true` thì đã hết câu hỏi. Gặp lỗi AI (xem mục "Lỗi khi gọi AI" bên dưới) thì đợi `retry_after_seconds` nếu có rồi gửi lại cùng câu trả lời (lượt lỗi không được lưu). Kết thúc bằng `POST /api/v1/interviews/{id}/finish` (được phép kết thúc sớm, chỉ chấm các câu đã trả lời; gọi lại sẽ trả đúng báo cáo cũ) và đọc lại báo cáo bằng `GET /api/v1/interviews/{id}/report`.
 - Trả lời bằng giọng nói qua API: gửi `POST /api/v1/interviews/{id}/answer` dạng `multipart/form-data` với field `audio` (webm, mp4, ogg hoặc wav, tối đa 10 MB; loại file được nhận diện theo nội dung chứ không theo tên hay Content-Type). Gemini nghe trực tiếp, chép lời và chấm nội dung như bản gõ; phản hồi có thêm khối `voice` gồm `transcript`, `fluency_score`, `pronunciation_notes`, `filler_words` và `message_id` (điểm trôi chảy không làm đổi điểm nội dung hay điểm tổng). Transcript được lưu làm nội dung câu trả lời, file âm thanh lưu ở `uploads/interviews/{id}/` (volume `audio_uploads`). Nghe lại bằng `GET /api/v1/interviews/{id}/answers/{message_id}/audio` (chỉ chủ phiên; file không phải của phiên đó trả 404). Trong báo cáo, mỗi lượt trả lời (`questions[].turns[]`) có `audio_message_id` để nghe lại; giá trị là `null` với câu trả lời gõ và với báo cáo tạo trước khi có trường này. Máy chủ đo độ dài bản ghi bằng ffprobe trước khi gọi Gemini: tối đa 3:00 (nới thêm vài giây: 185 giây), dài hơn trả `422 AUDIO_TOO_LONG`, không đọc được trả `422 AUDIO_UNREADABLE`, máy chủ thiếu ffprobe trả `503 AUDIO_PROBE_UNAVAILABLE`. Bản ghi không có tiếng nói trả `422 NO_SPEECH_DETECTED`, bản ghi Gemini không đọc được cũng trả `422 AUDIO_UNREADABLE`; tất cả các trường hợp này không lưu gì. Lưu ý: `audio/mp4` của Safari được gửi cho Gemini dưới tên `audio/m4a` (theo tài liệu) và chưa kiểm chứng với bản ghi thật.
 - Lưu trữ và dọn dẹp bản ghi âm: file ghi âm (Interview và Speaking) nằm trong volume `audio_uploads`, nên vẫn còn sau `docker compose restart` và `docker compose down` rồi `up`; riêng `docker compose down -v` sẽ xoá volume này cùng toàn bộ bản ghi. `AUDIO_RETENTION_DAYS` (trong `.env`, mặc định 90, đặt 0 để giữ mãi) quy định số ngày giữ bản ghi; quá hạn thì file bị xoá. Với câu trả lời Interview, dòng dữ liệu được đánh dấu đã hết hạn và API nghe lại trả 410 `AUDIO_EXPIRED`; với Speaking, dòng dữ liệu chỉ bị bỏ đường dẫn file, không đánh dấu hết hạn.
 - Service `cleanup` (trong `docker-compose.yml`) chạy `python -m app.jobs.cleanup_audio --every 24h`, tức mỗi ngày một lần: xoá bản ghi quá hạn, quét file mồ côi trong `uploads/interviews/` và `uploads/speaking/` (không dòng nào trỏ tới và cũ hơn 1 giờ), ghi log các dòng trỏ tới file không còn tồn tại, rồi in một dòng tổng kết như `expired=3 orphans=1 missing=0 freed=4.2 MB`. Xem log bằng `docker compose logs cleanup`.
 - Chạy dọn dẹp thủ công: `docker compose exec backend python -m app.jobs.cleanup_audio --dry-run` chỉ ghi log những gì sẽ xoá mà không xoá hay sửa gì; bỏ `--dry-run` để chạy thật. Cơ chế an toàn: nếu bước quét mồ côi định xoá hơn một nửa số file và hơn 10 file (thường do trỏ nhầm hoặc vừa mất CSDL trong khi `audio_uploads` còn nguyên), job không xoá file mồ côi nào và ghi log lỗi; kiểm tra lại CSDL, hoặc thêm `--force` nếu thật sự muốn dọn.
 - Test SQL của RAG cần Postgres thật, mặc định bị bỏ qua: đặt `TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@127.0.0.1:PORT/DB` rồi chạy `pytest`. Mỗi test dùng schema tạm và rollback nên không đụng dữ liệu.
 - Chạy test backend: `docker compose exec backend sh -c "pip install -q -r requirements-dev.txt && python -m pytest"` (test dùng SQLite trong bộ nhớ, không cần Postgres)
-- Service chấm Writing (`app/services/english_coach.py`): gọi Gemini với response schema, nhiệt độ 0.1; kiểm tra `overall_band` là bội số 0.5 trong 0-9 và `original_sentence` phải trích đúng nguyên văn bài viết; JSON sai thì thử lại tối đa 2 lần rồi trả 502 `AI_INVALID_RESPONSE`; rate limit trả 429 `RATE_LIMITED` kèm `Retry-After`. Cần `GEMINI_API_KEY` trong `.env` (model đổi qua `GEMINI_MODEL`). 
+- Service chấm Writing (`app/services/english_coach.py`): gọi Gemini với response schema, nhiệt độ 0.1; kiểm tra `overall_band` là bội số 0.5 trong 0-9 và `original_sentence` phải trích đúng nguyên văn bài viết; JSON sai thì thử lại tối đa 2 lần rồi trả 502 `AI_INVALID_RESPONSE`; các lỗi khác của Gemini xem mục "Lỗi khi gọi AI". Cần `GEMINI_API_KEY` trong `.env` (model đổi qua `GEMINI_MODEL`). 
 - Kiểm tra chất lượng chấm điểm: `docker compose exec backend python -m evals.run_writing_eval` chấm 10 bài mẫu (band 5.0-8.0, `backend/evals/samples.py`) bằng Gemini thật và in bảng band AI so với band tham chiếu cùng sai số trung bình. Kết quả, hạn chế và lịch sử phiên bản prompt ở `docs/evals/writing-scoring.md`
 - Kiểm tra chấm điểm và câu hỏi xoáy của Interview: `docker compose exec backend python -m evals.run_interview_eval` chấm 10 câu trả lời mẫu (tốt, trung bình, kém, lạc đề, nói sai; `backend/evals/interview_samples.py`) bằng Gemini thật, kiểm tra điểm, lời phê, câu xoáy và việc AI có lặp lại điều sai, rồi in nguyên văn đầu ra để đọc. Gói miễn phí chỉ cho 20 request mỗi ngày với `gemini-2.5-flash`, đủ cho tối đa hai lượt. Kết quả, hạn chế và lịch sử phiên bản prompt ở `docs/evals/interview-scoring.md`
 - API Writing: `POST /api/v1/english/writing/evaluate` (`task_type` là `IELTS_TASK2` hoặc `TECH_STANDUP`, `prompt_topic`, `user_essay` 50-5000 ký tự; `word_count` do server tính; lưu vào `writing_submissions`; trả `band_delta` so với bài trước cùng loại và cập nhật `streak_days`, `last_active_date`), `GET /api/v1/english/writing` (lịch sử 50 bài gần nhất) và `GET /api/v1/english/writing/{id}` (404 `SUBMISSION_NOT_FOUND`)
 - Kho đề Writing (`app/services/writing_prompts.py`): 12 đề IELTS Task 2 (chủ đề công nghệ, giáo dục) và 5 đề Daily Standup. `GET /api/v1/english/writing/prompts?task_type=IELTS_TASK2|TECH_STANDUP` trả một đề ngẫu nhiên kèm `min_words`, `max_words` (null nếu không giới hạn) và `suggested_minutes` (Task 2: 250 từ / 40 phút; Standup: 80-120 từ / 5 phút)
 - API hồ sơ (người dùng mặc định, chưa có đăng nhập): `GET/PUT /api/v1/profile` (tên, vai trò mục tiêu, mục tiêu tiếng Anh) và `POST /api/v1/profile/upload-cv` (multipart, trường `file`, chỉ PDF, tối đa 5 MB; lưu văn bản vào `cv_text`, không lưu file PDF; PDF ảnh quét trả 422 `CV_NO_TEXT_LAYER`; CV quá 20 trang hoặc 50.000 ký tự trả 422 `CV_TOO_LONG`)
+
+## Lỗi khi gọi AI
+
+Mọi lời gọi Gemini (chấm Writing, Speaking, Interview, viết báo cáo, embedding) đi qua `app/services/gemini_gateway.py`.
+
+- **Timeout mỗi lần gọi:** `GEMINI_TIMEOUT_SECONDS` (mặc định 45) cho gọi chỉ có chữ, `GEMINI_AUDIO_TIMEOUT_SECONDS` (mặc định 100) cho gọi kèm bản ghi âm.
+- **Hạn chót của cả request**, tính từ lúc request tới server, ngắn hơn timeout của frontend vài giây:
+
+  | Request | Hạn chót |
+  |---|---|
+  | chấm Writing | 55 giây |
+  | chấm Speaking | 110 giây |
+  | bắt đầu phỏng vấn | 50 giây |
+  | trả lời bằng chữ | 80 giây |
+  | trả lời bằng giọng nói | 110 giây |
+  | kết thúc phỏng vấn | 80 giây |
+
+- **Tự thử lại** (tối đa 2 lần, chờ 1 giây rồi 2 giây) khi:
+  - Gemini lỗi 5xx.
+  - Không kết nối được.
+  - Gemini báo hết lượt theo phút với thời gian chờ không quá 10 giây.
+
+  Không thử lại khi `generate_content` bị quá giờ, vì Gemini có lẽ đã xử lý và đã tính lượt. Cũng không thử lại khi hết quota ngày.
+- **Hết quota ngày:** backend ghi nhớ đến 0 giờ theo giờ Thái Bình Dương (lúc Gemini đặt lại quota). Trong thời gian đó, các request trả lỗi ngay mà không gọi Gemini. Đổi API key xong thì khởi động lại backend (`docker compose restart backend`) để xoá trạng thái này.
+- **Mã lỗi:** body có dạng `{"error": {"code", "message", "retry_after_seconds"?}}`. Khi có thời gian chờ thì có thêm header `Retry-After`; header này được mở qua CORS để trình duyệt đọc được.
+
+  | HTTP | `code` | Ý nghĩa |
+  |---|---|---|
+  | 429 | `AI_BUSY` | Gemini hết lượt theo phút |
+  | 429 | `AI_QUOTA_EXHAUSTED` | Hết quota ngày |
+  | 503 | `AI_UNAVAILABLE` | Gemini quá tải hoặc lỗi (không kèm thời gian chờ) |
+  | 504 | `AI_TIMEOUT` | Quá giờ |
+  | 503 | `AI_NOT_CONFIGURED` | Thiếu API key, key sai hoặc không có quyền |
+  | 502 | `AI_REQUEST_REJECTED` | Gemini từ chối request, ví dụ sai tên model |
+  | 502 | `AI_INVALID_RESPONSE` | Trả lời không đọc được sau 2 lần hỏi lại |
+
+- **Log:** backend in log dạng JSON, mỗi dòng một sự kiện, mức log đặt bằng `LOG_LEVEL` (mặc định `INFO`).
+  - Mỗi lần gọi Gemini ghi một dòng `"event": "gemini_call"`, gồm loại tác vụ (`operation`), lần thử, thời gian chạy, kết quả và mã lỗi.
+  - Log không bao giờ chứa bài làm, câu trả lời, transcript, prompt hay API key.
+  - Xem log: `docker compose logs backend | grep gemini_call`.
 
 ## Sao lưu và khôi phục CSDL
 

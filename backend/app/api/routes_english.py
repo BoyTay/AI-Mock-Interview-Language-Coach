@@ -1,3 +1,4 @@
+import time
 from datetime import date
 from pathlib import Path
 
@@ -32,12 +33,17 @@ from app.schemas.english import (
 from app.services import speaking_prompts
 from app.services.audio_store import GEMINI_MIME_TYPES, AudioStore
 from app.services.english_coach import Audio, EnglishCoach, build_english_coach
+from app.services.gemini_gateway import ai_request
 from app.services.speaking_coach import GradedSpeech, SpeakingCoach, build_speaking_coach
 from app.services.streak import touch_streak
 from app.services.transcript_marks import words_per_minute
 from app.services.writing_prompts import TASK_LIMITS, pick_prompt
 
 HISTORY_LIMIT = 50
+# Seconds a grading request may spend, counted from its arrival: a little under the frontend's own timeout
+# (60 s for writing, 120 s for speaking) so the user gets our answer, not a browser timeout.
+WRITING_BUDGET_S = 55
+SPEAKING_BUDGET_S = 110
 
 router = APIRouter(prefix="/english", tags=["english"])
 
@@ -110,8 +116,10 @@ def evaluate_writing(
     db: Session = Depends(get_db),
     coach: EnglishCoach = Depends(get_coach),
 ) -> WritingSubmissionOut:
+    started = time.monotonic()
     profile = get_default_profile(db)
-    evaluation = coach.evaluate(payload.user_essay, payload.task_type)
+    with ai_request(user_id=profile.id, budget_s=WRITING_BUDGET_S, started_at=started):
+        evaluation = coach.evaluate(payload.user_essay, payload.task_type)
 
     submission = WritingSubmission(
         user_id=profile.id,
@@ -225,6 +233,7 @@ async def evaluate_speaking(
     probe: AudioProbe = Depends(get_audio_probe),
 ) -> SpeakingSubmissionOut:
     """Grade a recorded spoken standup (multipart fields `audio`, `prompt_text`; `duration_seconds` is ignored)."""
+    started = time.monotonic()
     form = await open_form(request)
     fields = _read_speaking_form(form)
     data, mime_type = await read_audio_field(form)
@@ -237,16 +246,19 @@ async def evaluate_speaking(
         max_label="2:00",
     )
     # The model call can take many seconds: run the blocking work off the event loop.
-    return await run_in_threadpool(_submit_speaking, db, coach, store, fields, data, mime_type, round(seconds))
+    return await run_in_threadpool(
+        _submit_speaking, db, coach, store, fields, data, mime_type, round(seconds), started
+    )
 
 
 def _submit_speaking(
     db: Session, coach: SpeakingCoach, store: AudioStore, fields: SpeakingEvaluateForm, data: bytes, mime_type: str,
-    duration_seconds: int,
+    duration_seconds: int, started: float,
 ) -> SpeakingSubmissionOut:
     profile = get_default_profile(db)
     # Grade first and write afterwards: a failed call leaves no row and no file.
-    graded = coach.evaluate(Audio(data, GEMINI_MIME_TYPES[mime_type]), fields.prompt_text)
+    with ai_request(user_id=profile.id, budget_s=SPEAKING_BUDGET_S, started_at=started):
+        graded = coach.evaluate(Audio(data, GEMINI_MIME_TYPES[mime_type]), fields.prompt_text)
     evaluation = graded.evaluation
 
     audio_path = store.save(f"speaking/{profile.id}", data, mime_type)

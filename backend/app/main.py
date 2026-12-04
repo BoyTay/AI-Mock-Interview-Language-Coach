@@ -15,6 +15,8 @@ app.add_middleware(
     allow_origins=get_settings().cors_origin_list,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The frontend reads Retry-After to count down before the user tries again.
+    expose_headers=["Retry-After"],
 )
 register_error_handlers(app)
 app.include_router(health.router)
