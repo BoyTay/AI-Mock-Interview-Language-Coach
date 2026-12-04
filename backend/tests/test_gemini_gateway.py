@@ -160,6 +160,24 @@ def test_connect_error_retried():
     assert h.generate() == OK
 
 
+@pytest.mark.parametrize(
+    "error",
+    [httpx.ReadError("reset"), httpx.WriteError("broken pipe"), httpx.RemoteProtocolError("disconnected")],
+)
+def test_generate_transport_error_after_sending_is_timeout_not_retried(error):
+    # The request may have reached Gemini and been counted, so a retry could spend another call.
+    h = Harness([error, OK])
+    with pytest.raises(AiTimeout):
+        h.generate()
+    assert len(h.calls) == 1
+
+
+@pytest.mark.parametrize("error", [httpx.ReadError("reset"), httpx.RemoteProtocolError("disconnected")])
+def test_embed_transport_error_retried(error):
+    h = Harness([error, OK])
+    assert h.embed() == OK
+
+
 def test_bad_api_key_is_not_configured():
     h = Harness([client_error(400, "INVALID_ARGUMENT", reason="API_KEY_INVALID"), client_error(403, "PERMISSION_DENIED")])
     with pytest.raises(AiNotConfigured):

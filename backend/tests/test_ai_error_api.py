@@ -106,3 +106,24 @@ def test_route_sets_deadline(client):
     client.post(WRITING_URL, json=BODY)
 
     assert coach.seen is not None and 50 < coach.seen <= 55
+
+
+def test_connection_reset_during_grading_is_504_not_500(client, db_session):
+    import httpx
+
+    from app.api.routes_english import get_coach
+    from app.main import app
+    from app.services.english_coach import EnglishCoach, GeminiLlm
+    from app.services.gemini_gateway import GeminiGateway, QuotaMemory
+    from tests.gateway_helpers import FakeClient
+
+    gateway = GeminiGateway(FakeClient([httpx.ReadError("Connection reset by peer")]), sleep=lambda _: None,
+                            quota_memory=QuotaMemory())
+    app.dependency_overrides[get_coach] = lambda: EnglishCoach(GeminiLlm(gateway, "m", operation="writing_eval"))
+    essay = " ".join(["word"] * 60)
+
+    response = client.post("/api/v1/english/writing/evaluate",
+                           json={"task_type": "TECH_STANDUP", "prompt_topic": "t", "user_essay": essay})
+
+    assert response.status_code == 504
+    assert response.json()["error"]["code"] == "AI_TIMEOUT"

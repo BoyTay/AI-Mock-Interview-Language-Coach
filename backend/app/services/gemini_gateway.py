@@ -346,11 +346,12 @@ class GeminiGateway:
             if status >= 500:
                 return _Failure(AiUnavailable(), None, status)
             return _Failure(AiRejectedInput(status), None, status)
-        if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.RemoteProtocolError)):
-            # The request most likely never reached Gemini, so a retry costs nothing.
+        if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+            # The request never reached Gemini, so a retry costs nothing.
             return _Failure(AiTimeout(), self._backoff(attempt))
-        if isinstance(exc, httpx.TimeoutException):
-            # Gemini probably did the work (and counted it); only cheap embeddings are worth asking again.
+        if isinstance(exc, httpx.TransportError):
+            # Read/write timeouts, a reset or dropped connection: the request may have reached Gemini and been
+            # counted, so only cheap embeddings are worth asking again.
             return _Failure(AiTimeout(), self._backoff(attempt) if retry_read_timeout else None)
         return _Failure(exc, None)
 
