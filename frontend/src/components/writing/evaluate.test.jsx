@@ -193,6 +193,9 @@ test('an AI_BUSY error is shown in Vietnamese and locks the button until the wai
 
     expect(evaluateButton()).toBeEnabled()
     expect(evaluateButton()).toHaveTextContent('Evaluate with AI')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Bạn có thể thử lại ngay bây giờ. Bài viết của bạn vẫn được giữ nguyên.',
+    )
   } finally {
     vi.useRealTimers()
   }

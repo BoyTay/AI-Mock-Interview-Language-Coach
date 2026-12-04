@@ -44,4 +44,17 @@ describe('useRetryCountdown', () => {
     expect(result.current.secondsLeft).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  it('reports finished once a started countdown reaches 0, until the next start or clear', () => {
+    const { result } = renderHook(() => useRetryCountdown())
+    expect(result.current.finished).toBe(false)
+    act(() => result.current.start(2))
+    expect(result.current.finished).toBe(false)
+    act(() => vi.advanceTimersByTime(2000))
+    expect(result.current.finished).toBe(true)
+    act(() => result.current.clear())
+    expect(result.current.finished).toBe(false)
+    act(() => result.current.start(400))
+    expect(result.current.finished).toBe(false)
+  })
 })

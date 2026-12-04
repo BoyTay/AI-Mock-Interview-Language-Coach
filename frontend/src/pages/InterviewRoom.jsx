@@ -11,7 +11,7 @@ import QuestionCard from '@/components/interview/QuestionCard'
 import SessionBar from '@/components/interview/SessionBar'
 import Transcript from '@/components/interview/Transcript'
 import { useSpeech } from '@/hooks/useSpeech'
-import { applyAnswer, clearSession, loadSession, saveSession } from '@/utils/interviewSession'
+import { answerDraftKey, applyAnswer, clearSession, loadSession, saveSession } from '@/utils/interviewSession'
 import { loadReadAloud, saveReadAloud } from '@/utils/speech'
 import { useRetryCountdown } from '@/hooks/useRetryCountdown'
 
@@ -121,7 +121,7 @@ export default function InterviewRoom() {
     navigate('/interview')
   }
 
-  const finishText = finishError?.text(finishCountdown.secondsLeft || undefined)
+  const finishText = finishError?.text(finishCountdown.remaining)
   const interviewerState = room.complete ? 'done' : sending ? 'thinking' : speaking ? 'speaking' : 'waiting'
 
   return (
@@ -173,8 +173,9 @@ export default function InterviewRoom() {
               onSend={onSend}
               onRecordStart={stopSpeaking}
               sending={sending}
-              error={sendError?.text(sendCountdown.secondsLeft || undefined)}
+              error={sendError?.text(sendCountdown.remaining)}
               retryIn={sendCountdown.secondsLeft}
+              draftKey={answerDraftKey(room.sessionId, transcript.filter((m) => m.from === 'ai').length)}
               language={CODE_LANGUAGES[current?.category] ?? 'Code'}
             />
           )}

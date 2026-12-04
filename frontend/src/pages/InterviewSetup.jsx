@@ -278,7 +278,7 @@ export default function InterviewSetup() {
                 className="rounded-lg border border-rose-500/40 bg-rose-500/[.08] px-3.5 py-3 text-[13px] leading-normal text-rose-300"
               >
                 <p className="m-0 font-semibold">Không bắt đầu được phiên phỏng vấn.</p>
-                <p className="m-0 mt-1">{error?.text(countdown.secondsLeft || undefined)}</p>
+                <p className="m-0 mt-1">{error?.text(countdown.remaining)}</p>
               </div>
             )}
             <button

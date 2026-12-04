@@ -5,6 +5,7 @@ import { composeAnswer } from '@/utils/interview'
 import { primaryButton } from './buttonStyles'
 import Chip from './Chip'
 import VoiceDock from './VoiceDock'
+import { useDraft } from '@/hooks/useDraft'
 
 const MODES = [
   { id: 'voice', label: 'Voice', Icon: Mic },
@@ -22,19 +23,23 @@ export default function AnswerDock({
   language = 'Code',
   error,
   retryIn = 0,
+  draftKey = null,
 }) {
   const [mode, setMode] = useState('text')
-  const [text, setText] = useState('')
-  const [code, setCode] = useState('')
-  const [codeOn, setCodeOn] = useState(false)
+  // Kept in localStorage per question (see InterviewRoom) until the answer is accepted.
+  const textDraft = useDraft(draftKey && `${draftKey}:text`)
+  const codeDraft = useDraft(draftKey && `${draftKey}:code`)
+  const { value: text, setValue: setText } = textDraft
+  const { value: code, setValue: setCode } = codeDraft
+  const [codeOn, setCodeOn] = useState(() => code !== '')
 
   const answer = composeAnswer({ text, code: codeOn ? code : '' })
 
   async function submit() {
     if (!answer || sending || retryIn > 0) return
     if (await onSend(answer)) {
-      setText('')
-      setCode('')
+      textDraft.clear()
+      codeDraft.clear()
     }
   }
 

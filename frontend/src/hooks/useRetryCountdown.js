@@ -6,6 +6,7 @@ const MAX_COUNTDOWN_S = 300
 // Counts down the seconds the server asked us to wait, so a retry button can stay disabled until then.
 export function useRetryCountdown() {
   const [secondsLeft, setSecondsLeft] = useState(0)
+  const [finished, setFinished] = useState(false)
   const timer = useRef(null)
 
   const clear = useCallback(() => {
@@ -14,6 +15,7 @@ export function useRetryCountdown() {
       timer.current = null
     }
     setSecondsLeft(0)
+    setFinished(false)
   }, [])
 
   const start = useCallback(
@@ -26,6 +28,7 @@ export function useRetryCountdown() {
           if (left <= 1) {
             clearInterval(timer.current)
             timer.current = null
+            setFinished(true)
             return 0
           }
           return left - 1
@@ -37,5 +40,8 @@ export function useRetryCountdown() {
 
   useEffect(() => () => timer.current !== null && clearInterval(timer.current), [])
 
-  return { secondsLeft, start, clear }
+  // What to pass to a described error's text(): the live seconds, 0 once the wait is over, else nothing.
+  const remaining = finished ? 0 : secondsLeft || undefined
+
+  return { secondsLeft, finished, remaining, start, clear }
 }

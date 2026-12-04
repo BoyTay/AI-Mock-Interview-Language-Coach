@@ -50,7 +50,7 @@ function WritingSession({ task, onTaskChange }) {
           promptState={promptState}
           onEvaluate={evaluate}
           evaluating={evaluating}
-          evaluateError={error?.text(countdown.secondsLeft || undefined)}
+          evaluateError={error?.text(countdown.remaining)}
           retryIn={countdown.secondsLeft}
         />
         <section aria-label="AI grading" className="flex min-w-0 flex-[1_1_460px] flex-col gap-4">

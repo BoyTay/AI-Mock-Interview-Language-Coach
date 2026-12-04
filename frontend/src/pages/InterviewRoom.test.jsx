@@ -559,3 +559,27 @@ test('a rate-limited finish locks the finish button until the wait is over', asy
   expect(await screen.findByRole('alert')).toHaveTextContent('Bạn đang gửi hơi nhanh. Vui lòng thử lại sau 30 giây.')
   expect(screen.getByRole('button', { name: 'Thử lại sau 30s' })).toBeDisabled()
 })
+
+test('finishing clears interview drafts', async () => {
+  localStorage.clear()
+  localStorage.setItem('interview-answer:7:6:text', 'leftover')
+  localStorage.setItem('interview-answer:8:1:text', 'another session')
+  seed({ complete: true, current: null })
+  finishInterview.mockResolvedValue({ overall_score: 80 })
+  const user = renderRoom()
+
+  await user.click(screen.getByRole('button', { name: 'Finish and view report' }))
+
+  await screen.findByText('At /interview/7/report')
+  expect(Object.keys(localStorage).filter((k) => k.startsWith('interview-answer:7:'))).toEqual([])
+  expect(localStorage.getItem('interview-answer:8:1:text')).toBe('another session')
+})
+
+test('the answer box restores the draft saved for the waiting question', () => {
+  localStorage.clear()
+  localStorage.setItem('interview-answer:7:1:text', 'Saved before reload')
+
+  renderRoom()
+
+  expect(answerBox()).toHaveValue('Saved before reload')
+})

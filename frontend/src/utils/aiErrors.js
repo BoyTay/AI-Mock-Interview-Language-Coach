@@ -4,6 +4,7 @@
 const NETWORK = 'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.'
 const BROWSER_TIMEOUT = 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.'
 const FALLBACK = 'Đã có lỗi xảy ra. Vui lòng thử lại.'
+const READY = 'Bạn có thể thử lại ngay bây giờ.'
 const NOT_CONFIGURED = 'Máy chủ chưa cấu hình AI đúng cách. Hãy báo cho người quản trị.'
 
 const hours = (seconds) => Math.max(1, Math.ceil(seconds / 3600))
@@ -88,7 +89,9 @@ export function describeAiError(error, { keptInput } = {}) {
   return {
     code,
     retryAfter,
+    // `secondsLeft` is the live countdown: omitted → the server's wait, 0 → the wait is over.
     text(secondsLeft) {
+      if (secondsLeft === 0 && retryAfter) return READY + suffix
       const n = secondsLeft ?? retryAfter ?? 0
       return render({ n, limit }) + suffix
     },

@@ -50,4 +50,19 @@ export function clearSession(sessionId) {
   } catch {
     // Nothing to clear if storage is unavailable.
   }
+  clearAnswerDrafts(sessionId)
+}
+
+// The localStorage key prefix for the unsent answer drafts of one session (see AnswerDock's draftKey).
+export const answerDraftKey = (sessionId, questionNumber) => `interview-answer:${sessionId}:${questionNumber}`
+
+function clearAnswerDrafts(sessionId) {
+  try {
+    const prefix = `interview-answer:${sessionId}:`
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(prefix))
+      .forEach((key) => localStorage.removeItem(key))
+  } catch {
+    // Nothing to clear if storage is unavailable.
+  }
 }

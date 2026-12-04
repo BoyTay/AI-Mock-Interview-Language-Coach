@@ -74,7 +74,7 @@ export default function SpeakingCoach() {
           promptState={promptState}
           recorder={recorder}
           phase={phase}
-          evaluateError={evaluateError?.text(countdown.secondsLeft || undefined)}
+          evaluateError={evaluateError?.text(countdown.remaining)}
           retryIn={countdown.secondsLeft}
           hasResult={Boolean(result)}
           onEvaluate={() => evaluate()}

@@ -96,4 +96,11 @@ describe('describeAiError', () => {
   ])('a %i without a code still gets its own text', (status, expected) => {
     expect(describeAiError({ response: { status, data: '<html>proxy</html>', headers: {} } }).text()).toBe(expected)
   })
+
+  it('text(0) says the wait is over', () => {
+    const described = describeAiError(apiError(429, { code: 'RATE_LIMITED', retry_after_seconds: 51 }), {
+      keptInput: 'Bài viết của bạn',
+    })
+    expect(described.text(0)).toBe('Bạn có thể thử lại ngay bây giờ. Bài viết của bạn vẫn được giữ nguyên.')
+  })
 })
