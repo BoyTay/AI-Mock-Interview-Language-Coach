@@ -219,3 +219,52 @@ def test_submission_saved_before_c2_existed_is_still_readable(client, db_session
 
     assert data["upgraded_vocab"][0]["advanced_alternative"] == "superb"
     assert data["upgraded_vocab"][0]["c2_alternative"] is None
+
+
+# --- per-user limits, with the real gateway in front of a fake Gemini ------------------------------------------
+
+
+def real_coach(limiter, replies):
+    """An EnglishCoach whose model calls go through a real gateway (and limiter) to a scripted Gemini."""
+    import json
+
+    from app.services.ai_rate_limit import AiRateLimiter  # noqa: F401  (limiter is passed in)
+    from app.services.english_coach import GeminiLlm
+    from app.services.gemini_gateway import GeminiGateway, QuotaMemory
+    from tests.gateway_helpers import FakeClient
+
+    class Reply:
+        def __init__(self, payload):
+            self.text = json.dumps(payload)
+
+    client = FakeClient([Reply(r) for r in replies])
+    gateway = GeminiGateway(client, sleep=lambda _: None, quota_memory=QuotaMemory(), limiter=limiter)
+    return EnglishCoach(GeminiLlm(gateway, "gemini-test", operation="writing_eval")), client
+
+
+def test_second_grade_in_a_minute_is_429(client, db_session):
+    from app.services.ai_rate_limit import AiRateLimiter
+
+    coach, gemini = real_coach(AiRateLimiter(per_minute=1, per_day=0), [evaluation_payload()] * 2)
+    app.dependency_overrides[get_coach] = lambda: coach
+
+    first = client.post(f"{URL}/evaluate", json=body())
+    second = client.post(f"{URL}/evaluate", json=body())
+
+    assert first.status_code == 201
+    assert second.status_code == 429
+    error = second.json()["error"]
+    assert error["code"] == "RATE_LIMITED" and error["limit"] == 1
+    assert 0 < error["retry_after_seconds"] <= 60
+    assert second.headers["Retry-After"] == str(error["retry_after_seconds"])
+    assert len(gemini.models.calls) == 1
+
+
+def test_invalid_essay_not_charged(client, db_session):
+    from app.services.ai_rate_limit import AiRateLimiter
+
+    coach, _ = real_coach(AiRateLimiter(per_minute=1, per_day=0), [evaluation_payload()])
+    app.dependency_overrides[get_coach] = lambda: coach
+
+    assert client.post(f"{URL}/evaluate", json=body(user_essay="Too short.")).status_code == 422
+    assert client.post(f"{URL}/evaluate", json=body()).status_code == 201

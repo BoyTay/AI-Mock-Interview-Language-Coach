@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     upload_dir: str = "/app/uploads"
     # Days to keep recordings before the cleanup job deletes them; 0 keeps them forever.
     audio_retention_days: int = Field(default=90, ge=0)
+    # Most AI gradings one user may request per minute and per 24 hours; 0 turns that limit off.
+    ai_rate_limit_per_minute: int = Field(default=5, ge=0)
+    ai_rate_limit_per_day: int = Field(default=50, ge=0)
     # Level for the JSON logs of the app.* loggers (DEBUG, INFO, WARNING, ERROR).
     log_level: str = "INFO"
 

@@ -204,8 +204,10 @@ class _Failure:
 
 
 def _resolve_limiter():
-    """The process-wide per-user limiter, once the rate-limit module provides one."""
-    return None
+    """The process-wide per-user limiter (AI_RATE_LIMIT_PER_MINUTE / _PER_DAY)."""
+    from app.services.ai_rate_limit import get_rate_limiter
+
+    return get_rate_limiter()
 
 
 class GeminiGateway:

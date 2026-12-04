@@ -109,12 +109,21 @@ Mọi lời gọi Gemini (chấm Writing, Speaking, Interview, viết báo cáo,
 
   Không thử lại khi `generate_content` bị quá giờ, vì Gemini có lẽ đã xử lý và đã tính lượt. Cũng không thử lại khi hết quota ngày.
 - **Hết quota ngày:** backend ghi nhớ đến 0 giờ theo giờ Thái Bình Dương (lúc Gemini đặt lại quota). Trong thời gian đó, các request trả lỗi ngay mà không gọi Gemini. Đổi API key xong thì khởi động lại backend (`docker compose restart backend`) để xoá trạng thái này.
+- **Giới hạn theo người dùng:**
+  - Mỗi người dùng được tối đa `AI_RATE_LIMIT_PER_MINUTE` lần chấm mỗi phút (mặc định 5) và `AI_RATE_LIMIT_PER_DAY` lần mỗi 24 giờ (mặc định 50), tính theo cửa sổ trượt. Đặt 0 để tắt.
+  - Các lần chấm gồm Writing, Speaking, trả lời Interview và kết thúc Interview khi báo cáo chưa có.
+  - Mỗi request tính một lượt, ngay trước lần gọi Gemini đầu tiên. Vì vậy request bị 422 do đầu vào sai thì không mất lượt, và các lần tự thử lại cũng không tính thêm.
+  - Nếu Gemini từ chối ngay (quá tải, hết quota, key sai) mà chưa có lần gọi nào thành công, lượt được trả lại.
+  - Bắt đầu phỏng vấn chỉ gọi embedding nên không tính lượt.
+  - Bộ đếm nằm trong bộ nhớ, nên khởi động lại backend thì đếm lại từ 0.
 - **Mã lỗi:** body có dạng `{"error": {"code", "message", "retry_after_seconds"?}}`. Khi có thời gian chờ thì có thêm header `Retry-After`; header này được mở qua CORS để trình duyệt đọc được.
 
   | HTTP | `code` | Ý nghĩa |
   |---|---|---|
   | 429 | `AI_BUSY` | Gemini hết lượt theo phút |
   | 429 | `AI_QUOTA_EXHAUSTED` | Hết quota ngày |
+  | 429 | `RATE_LIMITED` | Vượt giới hạn mỗi phút của app (body có thêm `limit`) |
+  | 429 | `DAILY_LIMIT_REACHED` | Vượt giới hạn 24 giờ của app (body có thêm `limit`) |
   | 503 | `AI_UNAVAILABLE` | Gemini quá tải hoặc lỗi (không kèm thời gian chờ) |
   | 504 | `AI_TIMEOUT` | Quá giờ |
   | 503 | `AI_NOT_CONFIGURED` | Thiếu API key, key sai hoặc không có quyền |

@@ -215,3 +215,94 @@ def test_logs_each_attempt_without_content(caplog):
 def test_seconds_until_pacific_midnight():
     assert seconds_until_pacific_midnight(FIXED_NOW) == 61200
     assert seconds_until_pacific_midnight(datetime(2026, 7, 1, 6, 30, tzinfo=UTC)) == 1800
+
+
+# --- per-user limits through the gateway ------------------------------------------------------------------------
+
+
+class RecordingLimiter:
+    def __init__(self):
+        self.charges = []
+        self.refunds = []
+
+    def charge(self, user_id):
+        token = (user_id, len(self.charges))
+        self.charges.append(token)
+        return token
+
+    def refund(self, charge):
+        self.refunds.append(charge)
+
+
+def limited_harness(script):
+    h = Harness(script)
+    h.limiter = RecordingLimiter()
+    h.gateway.limiter = h.limiter
+    return h
+
+
+def test_charged_once_per_request():
+    h = limited_harness([server_error(503), OK, OK])
+    with ai_request(user_id=1, budget_s=None):
+        h.generate()
+        h.generate()
+    assert h.limiter.charges == [(1, 0)]
+    assert h.limiter.refunds == []
+
+
+def test_refund_on_quota_exhausted():
+    h = limited_harness([quota_error("20s", PER_DAY)])
+    with ai_request(user_id=1, budget_s=None):
+        with pytest.raises(AiQuotaExhausted):
+            h.generate()
+    assert h.limiter.refunds == [(1, 0)]
+
+
+def test_refund_when_quota_memory_blocks_the_call():
+    h = limited_harness([quota_error("20s", PER_DAY)])
+    with ai_request(user_id=1, budget_s=None):
+        with pytest.raises(AiQuotaExhausted):
+            h.generate()
+    with ai_request(user_id=1, budget_s=None):
+        with pytest.raises(AiQuotaExhausted):
+            h.generate()
+    assert len(h.limiter.refunds) == len(h.limiter.charges)
+
+
+def test_no_refund_after_success():
+    h = limited_harness([OK, quota_error("37s", PER_MINUTE)])
+    with ai_request(user_id=1, budget_s=None):
+        h.generate()
+        with pytest.raises(AiBusy):
+            h.generate()
+    assert h.limiter.refunds == []
+
+
+def test_no_refund_on_unavailable():
+    h = limited_harness([server_error(503)] * 3)
+    with ai_request(user_id=1, budget_s=None):
+        with pytest.raises(AiUnavailable):
+            h.generate()
+    assert h.limiter.refunds == []
+
+
+def test_embed_never_charged():
+    h = limited_harness([OK])
+    with ai_request(user_id=1, budget_s=None):
+        h.embed()
+    assert h.limiter.charges == []
+
+
+def test_no_user_no_charge():
+    h = limited_harness([OK])
+    h.generate()
+    assert h.limiter.charges == []
+
+
+def test_default_limiter_comes_from_settings():
+    from app.services.ai_rate_limit import get_rate_limiter
+
+    h = Harness([OK])
+    with ai_request(user_id=99, budget_s=None):
+        h.generate()
+    assert get_rate_limiter().used(99) == 1

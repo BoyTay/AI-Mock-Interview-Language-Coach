@@ -20,6 +20,19 @@ from tests.interview_helpers import FakeInterviewer, FakeRag, FakeReportWriter, 
 from app.models import ActivityDay, InterviewSession, MistakeCard, SessionMessage, SpeakingSubmission, UserProfile, WritingSubmission
 
 
+@pytest.fixture(autouse=True)
+def _fresh_ai_state():
+    """Every test starts with empty per-user AI counts and no remembered daily-quota exhaustion."""
+    from app.services.ai_rate_limit import reset_rate_limiter
+    from app.services.gemini_gateway import QUOTA_MEMORY
+
+    reset_rate_limiter()
+    QUOTA_MEMORY.clear()
+    yield
+    reset_rate_limiter()
+    QUOTA_MEMORY.clear()
+
+
 @compiles(JSONB, "sqlite")
 def _jsonb_as_json_on_sqlite(type_, compiler, **kw):
     return "JSON"
