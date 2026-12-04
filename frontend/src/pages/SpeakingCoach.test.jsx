@@ -177,7 +177,7 @@ describe('SpeakingCoach', () => {
     await user.click(button('Evaluate'))
 
     expect(
-      await screen.findByText('We could not hear any speech. Record again closer to the microphone.'),
+      await screen.findByText('Không nghe thấy giọng nói trong bản ghi. Vui lòng ghi âm lại.'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('player')).toBeInTheDocument()
     expect(button('Evaluate')).toBeEnabled()
@@ -192,7 +192,7 @@ describe('SpeakingCoach', () => {
     await user.click(button('Evaluate'))
 
     expect(
-      await screen.findByText('Too many requests. Try again in 42 seconds. Your recording is kept.'),
+      await screen.findByText('AI đang quá tải. Vui lòng thử lại sau 42 giây. Bản ghi của bạn vẫn được giữ nguyên.'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('player')).toBeInTheDocument()
   })
@@ -203,11 +203,11 @@ describe('SpeakingCoach', () => {
     await screen.findByText(PROMPT.prompt)
     act(() => recordAs())
     await user.click(button('Evaluate'))
-    await screen.findByText(/temporarily unavailable/)
+    await screen.findByText(/tạm thời không phản hồi/)
     await user.click(button('Evaluate'))
     expect(await screen.findByLabelText('Overall band 6.5')).toBeInTheDocument()
     expect(evaluateSpeech).toHaveBeenCalledTimes(2)
-    expect(screen.queryByText(/temporarily unavailable/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/tạm thời không phản hồi/)).not.toBeInTheDocument()
   })
 
   it('labels the result Previous while re-recording, then replaces it on the next Evaluate', async () => {
@@ -260,7 +260,7 @@ describe('SpeakingCoach', () => {
     act(() => recordAs(70))
     await user.click(button('Evaluate'))
 
-    await screen.findByText(/temporarily unavailable/)
+    await screen.findByText(/tạm thời không phản hồi/)
     expect(screen.getByLabelText('Overall band 6.5')).toBeInTheDocument()
     expect(screen.getByText('Previous result')).toBeInTheDocument()
     expect(screen.getByTestId('player')).toBeInTheDocument()
@@ -291,5 +291,38 @@ describe('SpeakingCoach', () => {
     act(() => recordAs(10))
     expect(button('Evaluate')).toBeDisabled()
     await waitFor(() => expect(evaluateSpeech).not.toHaveBeenCalled())
+  })
+
+  it('an AI_BUSY error is in Vietnamese, locks Evaluate until the wait is over and keeps the recording', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      evaluateSpeech.mockRejectedValueOnce(
+        Object.assign(new Error('x'), {
+          response: { status: 429, data: { error: { code: 'AI_BUSY', retry_after_seconds: 3 } }, headers: {} },
+        }),
+      )
+      render(
+        <MemoryRouter>
+          <SpeakingCoach />
+        </MemoryRouter>,
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await screen.findByText(PROMPT.prompt)
+      act(() => recordAs(84))
+
+      await user.click(button('Evaluate'))
+
+      expect(
+        await screen.findByText('AI đang quá tải. Vui lòng thử lại sau 3 giây. Bản ghi của bạn vẫn được giữ nguyên.'),
+      ).toBeInTheDocument()
+      expect(button('Thử lại sau 3s')).toBeDisabled()
+      expect(screen.getByTestId('player')).toHaveAttribute('data-label', 'Your recording')
+
+      await act(() => vi.advanceTimersByTime(3000))
+
+      expect(button('Evaluate')).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -1,6 +1,6 @@
 import { CheckCircle2, Loader2 } from 'lucide-react'
 
-export default function CompleteCard({ busy, error, onFinish }) {
+export default function CompleteCard({ busy, error, retryIn = 0, onFinish }) {
   return (
     <div className="flex flex-col gap-3.5 border-t border-slate-800 bg-[#0b1224] px-5 py-5">
       <div className="flex items-center gap-3">
@@ -20,12 +20,12 @@ export default function CompleteCard({ busy, error, onFinish }) {
       )}
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || retryIn > 0}
         onClick={onFinish}
         className="inline-flex h-[42px] items-center justify-center gap-2 self-start rounded-lg bg-indigo-600 px-[18px] text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-        Finish and view report
+        {retryIn > 0 ? `Thử lại sau ${retryIn}s` : 'Finish and view report'}
       </button>
     </div>
   )

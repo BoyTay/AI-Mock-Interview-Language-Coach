@@ -6,7 +6,7 @@ const ghost =
 const danger =
   'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60'
 
-export default function EndSessionDialog({ answeredAny, busy, error, onConfirm, onCancel }) {
+export default function EndSessionDialog({ answeredAny, busy, error, retryIn = 0, onConfirm, onCancel }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape' && !busy) onCancel()
@@ -42,9 +42,9 @@ export default function EndSessionDialog({ answeredAny, busy, error, onConfirm, 
           <button type="button" autoFocus onClick={onCancel} disabled={busy} className={ghost}>
             Keep going
           </button>
-          <button type="button" onClick={onConfirm} disabled={busy} className={danger}>
+          <button type="button" onClick={onConfirm} disabled={busy || retryIn > 0} className={danger}>
             {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-            {answeredAny ? 'End and see report' : 'Leave session'}
+            {retryIn > 0 ? `Thử lại sau ${retryIn}s` : answeredAny ? 'End and see report' : 'Leave session'}
           </button>
         </div>
       </div>

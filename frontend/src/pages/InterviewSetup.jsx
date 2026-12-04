@@ -1,10 +1,12 @@
 import { AlertTriangle, Loader2, Mic, PenLine, SquareTerminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { describeInterviewError, fetchProfile, startInterview } from '@/api/interview'
+import { fetchProfile, startInterview } from '@/api/interview'
 import Caption from '@/components/common/Caption'
 import Card from '@/components/common/Card'
+import { useRetryCountdown } from '@/hooks/useRetryCountdown'
 import { cn } from '@/lib/utils'
+import { describeAiError } from '@/utils/aiErrors'
 import {
   COUNT_OPTIONS,
   DIFFICULTIES,
@@ -75,7 +77,8 @@ export default function InterviewSetup() {
   const [count, setCount] = useState(6)
   const [difficultyId, setDifficultyId] = useState('medium')
   const [status, setStatus] = useState('ready') // ready | starting | failed
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
+  const countdown = useRetryCountdown()
   const controller = useRef(null)
 
   useEffect(() => {
@@ -95,12 +98,13 @@ export default function InterviewSetup() {
   const difficulty = DIFFICULTIES.find((d) => d.id === difficultyId)
   const jdOver = jd.length > JD_LIMIT
   const roleTrimmed = role.trim()
-  const canStart = roleTrimmed.length > 0 && !jdOver && status !== 'starting'
+  const canStart = roleTrimmed.length > 0 && !jdOver && status !== 'starting' && !(countdown.secondsLeft > 0)
 
   async function onStart() {
     controller.current = new AbortController()
     setStatus('starting')
-    setError('')
+    setError(null)
+    countdown.clear()
     try {
       const started = await startInterview(
         { targetRole: roleTrimmed, jobDescription: jd, questionCount: count, difficulties: difficulty.api },
@@ -114,7 +118,10 @@ export default function InterviewSetup() {
         setStatus('ready')
         return
       }
-      setError(describeInterviewError(err))
+      // The form is not cleared, so the same settings can be sent again.
+      const described = describeAiError(err, { keptInput: 'Các lựa chọn của bạn' })
+      setError(described)
+      countdown.start(described.retryAfter)
       setStatus('failed')
     }
   }
@@ -270,8 +277,8 @@ export default function InterviewSetup() {
                 role="alert"
                 className="rounded-lg border border-rose-500/40 bg-rose-500/[.08] px-3.5 py-3 text-[13px] leading-normal text-rose-300"
               >
-                <p className="m-0 font-semibold">Could not start the session.</p>
-                <p className="m-0 mt-1">{error} Your settings are kept, so you can try again.</p>
+                <p className="m-0 font-semibold">Không bắt đầu được phiên phỏng vấn.</p>
+                <p className="m-0 mt-1">{error?.text(countdown.secondsLeft || undefined)}</p>
               </div>
             )}
             <button
@@ -281,7 +288,11 @@ export default function InterviewSetup() {
               className="inline-flex h-[46px] items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-indigo-600"
             >
               <Mic className="size-4" aria-hidden="true" />
-              {status === 'failed' ? 'Try again' : 'Start session'}
+              {countdown.secondsLeft > 0
+                ? `Thử lại sau ${countdown.secondsLeft}s`
+                : status === 'failed'
+                  ? 'Try again'
+                  : 'Start session'}
             </button>
           </Card>
         </section>

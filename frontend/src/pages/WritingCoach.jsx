@@ -6,6 +6,7 @@ import EditorPanel from '@/components/writing/EditorPanel'
 import FeedbackTabs from '@/components/writing/FeedbackTabs'
 import GradingPlaceholder from '@/components/writing/GradingPlaceholder'
 import { useDraft } from '@/hooks/useDraft'
+import { useRetryCountdown } from '@/hooks/useRetryCountdown'
 import { usePrompt } from '@/hooks/usePrompt'
 import { toGrading } from '@/utils/grading'
 
@@ -16,16 +17,20 @@ function WritingSession({ task, onTaskChange }) {
   const [grading, setGrading] = useState(null)
   const [evaluating, setEvaluating] = useState(false)
   const [error, setError] = useState(null)
+  const countdown = useRetryCountdown()
 
   async function evaluate() {
     const essay = draft.value
     setEvaluating(true)
     setError(null)
+    countdown.clear()
     try {
       const result = await evaluateEssay({ task, promptTopic: promptState.prompt.prompt, essay })
       setGrading(toGrading(result, essay))
     } catch (e) {
-      setError(describeError(e))
+      const described = describeError(e)
+      setError(described)
+      countdown.start(described.retryAfter)
     } finally {
       setEvaluating(false)
     }
@@ -45,7 +50,8 @@ function WritingSession({ task, onTaskChange }) {
           promptState={promptState}
           onEvaluate={evaluate}
           evaluating={evaluating}
-          evaluateError={error}
+          evaluateError={error?.text(countdown.secondsLeft || undefined)}
+          retryIn={countdown.secondsLeft}
         />
         <section aria-label="AI grading" className="flex min-w-0 flex-[1_1_460px] flex-col gap-4">
           {grading ? (

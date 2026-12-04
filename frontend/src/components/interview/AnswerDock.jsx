@@ -14,7 +14,15 @@ const MODES = [
 // `onSend(answer)` resolves true when the answer was accepted; only then is the draft cleared,
 // so a failed send leaves the candidate's words where they were.
 // `onSendAudio(blob, mimeType)` is optional; without it the Voice tab records but Send answer stays locked.
-export default function AnswerDock({ onSend, onSendAudio, onRecordStart, sending, language = 'Code', error }) {
+export default function AnswerDock({
+  onSend,
+  onSendAudio,
+  onRecordStart,
+  sending,
+  language = 'Code',
+  error,
+  retryIn = 0,
+}) {
   const [mode, setMode] = useState('text')
   const [text, setText] = useState('')
   const [code, setCode] = useState('')
@@ -23,7 +31,7 @@ export default function AnswerDock({ onSend, onSendAudio, onRecordStart, sending
   const answer = composeAnswer({ text, code: codeOn ? code : '' })
 
   async function submit() {
-    if (!answer || sending) return
+    if (!answer || sending || retryIn > 0) return
     if (await onSend(answer)) {
       setText('')
       setCode('')
@@ -110,8 +118,10 @@ export default function AnswerDock({ onSend, onSendAudio, onRecordStart, sending
               <Code className="size-4" aria-hidden="true" />
               Code block
             </button>
-            <button type="button" disabled={!answer || sending} onClick={submit} className={primaryButton}>
-              {sending ? (
+            <button type="button" disabled={!answer || sending || retryIn > 0} onClick={submit} className={primaryButton}>
+              {retryIn > 0 && !sending ? (
+                `Thử lại sau ${retryIn}s`
+              ) : sending ? (
                 <>
                   <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   Sending…

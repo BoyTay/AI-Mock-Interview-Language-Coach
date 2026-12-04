@@ -205,14 +205,14 @@ test('a follow-up is labelled and keeps the question number', async () => {
 })
 
 test('a failed send explains why and keeps the typed answer so it can be resent', async () => {
-  submitAnswer.mockRejectedValueOnce(httpError(429, { 'retry-after': '15' })).mockResolvedValueOnce(next())
+  submitAnswer.mockRejectedValueOnce(httpError(503)).mockResolvedValueOnce(next())
   const user = renderRoom()
   await user.type(answerBox(), 'My answer')
 
   await user.click(send())
 
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('15 seconds')
+  expect(alert).toHaveTextContent('Dịch vụ AI tạm thời không phản hồi')
   expect(answerBox()).toHaveValue('My answer')
   expect(log().getAllByRole('article')).toHaveLength(1)
 
@@ -253,7 +253,7 @@ test('a failed finish keeps the room and shows the reason', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Finish and view report' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/i)
+  expect(await screen.findByRole('alert')).toHaveTextContent(/tạm thời không phản hồi/)
   expect(screen.getByRole('button', { name: 'Finish and view report' })).toBeEnabled()
   expect(loadSession(7)).not.toBeNull()
 })
@@ -306,14 +306,14 @@ test('confirming ends the session early and opens the report', async () => {
 
 test('a failed end shows the reason inside the dialog and can be retried', async () => {
   answeredSession()
-  finishInterview.mockRejectedValueOnce(httpError(429, { 'retry-after': '20' })).mockResolvedValueOnce({})
+  finishInterview.mockRejectedValueOnce(httpError(503)).mockResolvedValueOnce({})
   const user = renderRoom()
   await user.click(screen.getByRole('button', { name: 'End Session' }))
   const dialog = () => within(screen.getByRole('alertdialog'))
 
   await user.click(dialog().getByRole('button', { name: 'End and see report' }))
 
-  expect(await dialog().findByRole('alert')).toHaveTextContent('20 seconds')
+  expect(await dialog().findByRole('alert')).toHaveTextContent('Dịch vụ AI tạm thời không phản hồi')
 
   await user.click(dialog().getByRole('button', { name: 'End and see report' }))
 
@@ -508,4 +508,54 @@ describe('reading questions aloud', () => {
     expect(screen.queryByText('Read questions aloud?')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Replay question' })).not.toBeInTheDocument()
   })
+})
+
+test('an AI_BUSY send error is in Vietnamese, locks Send answer until the wait is over and keeps the answer', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    submitAnswer.mockRejectedValueOnce(
+      Object.assign(new Error('x'), {
+        response: { status: 429, data: { error: { code: 'AI_BUSY', retry_after_seconds: 3 } }, headers: {} },
+      }),
+    )
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(
+      <MemoryRouter initialEntries={['/interview/7']}>
+        <Routes>
+          <Route path="/interview/:sessionId" element={<InterviewRoom />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await user.type(answerBox(), 'My answer')
+
+    await user.click(send())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'AI đang quá tải. Vui lòng thử lại sau 3 giây. Câu trả lời của bạn vẫn được giữ nguyên.',
+    )
+    expect(screen.getByRole('button', { name: 'Thử lại sau 3s' })).toBeDisabled()
+    expect(answerBox()).toHaveValue('My answer')
+
+    await act(() => vi.advanceTimersByTime(3000))
+
+    expect(send()).toBeEnabled()
+    expect(send()).toHaveTextContent('Send answer')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a rate-limited finish locks the finish button until the wait is over', async () => {
+  seed({ complete: true, current: null })
+  finishInterview.mockRejectedValueOnce(
+    Object.assign(new Error('x'), {
+      response: { status: 429, data: { error: { code: 'RATE_LIMITED', retry_after_seconds: 30, limit: 5 } }, headers: {} },
+    }),
+  )
+  const user = renderRoom()
+
+  await user.click(screen.getByRole('button', { name: 'Finish and view report' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bạn đang gửi hơi nhanh. Vui lòng thử lại sau 30 giây.')
+  expect(screen.getByRole('button', { name: 'Thử lại sau 30s' })).toBeDisabled()
 })
