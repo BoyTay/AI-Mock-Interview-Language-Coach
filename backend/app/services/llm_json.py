@@ -14,6 +14,13 @@ logger = logging.getLogger(__name__)
 MAX_RETRIES = 2
 
 
+def _field_of(problem: str) -> str:
+    """The field a check complained about, for the log: a check message starts with a field path
+    (e.g. "grammar_corrections[2] 'the user's words': ..."), and only that path is safe to log."""
+    field = problem.split(maxsplit=1)[0].rstrip(":") if problem.strip() else "check"
+    return f"{field}: rejected"
+
+
 def call_json(
     llm: Llm,
     system: str,
@@ -47,10 +54,12 @@ def call_json(
             problems = "; ".join(
                 f"{'.'.join(str(p) for p in err['loc']) or 'response'}: {err['msg']}" for err in exc.errors()
             )
-            logger.warning("Model reply rejected on attempt %d: %s", attempt, problems)
+            # Field paths and error types only: messages can quote the model's (and so the user's) text.
+            kinds = "; ".join(f"{'.'.join(str(p) for p in err['loc']) or 'response'}: {err['type']}" for err in exc.errors())
+            logger.warning("Model reply rejected on attempt %d: %s", attempt, kinds)
             prompt = retry_prompt(problems)
         except ValueError as exc:
             # After ValidationError, which is itself a ValueError: this one is the check's own.
-            logger.warning("Model reply rejected on attempt %d: %s", attempt, exc)
+            logger.warning("Model reply rejected on attempt %d: %s", attempt, _field_of(str(exc)))
             prompt = retry_prompt(str(exc))
     raise AppError(502, "AI_INVALID_RESPONSE", "The AI service returned an unusable evaluation")

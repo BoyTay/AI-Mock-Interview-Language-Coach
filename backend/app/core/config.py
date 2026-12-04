@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     upload_dir: str = "/app/uploads"
     # Days to keep recordings before the cleanup job deletes them; 0 keeps them forever.
     audio_retention_days: int = Field(default=90, ge=0)
+    # Level for the JSON logs of the app.* loggers (DEBUG, INFO, WARNING, ERROR).
+    log_level: str = "INFO"
 
     @property
     def sqlalchemy_url(self) -> str:

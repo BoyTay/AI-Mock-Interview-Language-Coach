@@ -89,4 +89,46 @@ def test_a_check_failure_is_logged(caplog):
         call_json(llm, "sys", "prompt", Reply, lambda problem: problem, check=check)
 
     messages = [r.getMessage() for r in caplog.records if r.name == "app.services.llm_json"]
-    assert len(messages) == 1 and "attempt 1" in messages[0] and "ok must be true" in messages[0]
+    assert len(messages) == 1 and "attempt 1" in messages[0] and "ok: rejected" in messages[0]
+    assert "must be true" not in messages[0]
+
+
+class Correction(BaseModel):
+    original_sentence: str
+
+
+class Corrections(BaseModel):
+    sentence_corrections: list[Correction]
+
+
+def test_rejected_reply_log_has_no_user_text(caplog):
+    secret = "my secret essay sentence"
+    llm = AudioLlm(
+        json.dumps({"sentence_corrections": [{"original_sentence": secret}]}),
+        json.dumps({"sentence_corrections": []}),
+    )
+
+    def check(reply):
+        for index, correction in enumerate(reply.sentence_corrections):
+            raise ValueError(f"sentence_corrections[{index}] {correction.original_sentence!r}: not quoted verbatim")
+
+    with caplog.at_level("INFO", logger="app.services.llm_json"):
+        call_json(llm, "sys", "prompt", Corrections, lambda problem: f"retry: {problem}", check=check)
+
+    assert all(secret not in r.getMessage() for r in caplog.records)
+    assert any("sentence_corrections[0]: rejected" in r.getMessage() for r in caplog.records)
+    # The model still hears exactly what was wrong.
+    assert secret in llm.calls[1][1]
+
+
+def test_invalid_reply_log_names_field_and_type_not_value(caplog):
+    secret = "my secret essay sentence"
+    llm = AudioLlm(json.dumps({"ok": secret}), json.dumps({"ok": True}))
+
+    with caplog.at_level("INFO", logger="app.services.llm_json"):
+        call_json(llm, "sys", "prompt", Reply, lambda problem: f"retry: {problem}")
+
+    messages = [r.getMessage() for r in caplog.records if r.name == "app.services.llm_json"]
+    assert len(messages) == 1
+    assert "ok: bool_parsing" in messages[0]
+    assert secret not in messages[0]
