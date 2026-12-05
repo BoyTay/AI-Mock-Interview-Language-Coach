@@ -1,5 +1,6 @@
 import { api } from './client'
 import { describeAiError } from '@/utils/aiErrors'
+import { extensionFor } from '@/utils/audio'
 
 // Starting runs retrieval (an embedding call) and answering/finishing call Gemini,
 // so all of them can take longer than the default 15s.
@@ -24,6 +25,14 @@ export async function startInterview({ targetRole, jobDescription, questionCount
 
 export async function submitAnswer(sessionId, answer) {
   const { data } = await api.post(`/interviews/${sessionId}/answer`, { answer }, { timeout: AI_TIMEOUT_MS })
+  return data
+}
+
+// A spoken answer: the recording goes up as multipart field `audio`; Gemini transcribes and grades it.
+export async function submitVoiceAnswer(sessionId, blob, mimeType) {
+  const form = new FormData()
+  form.append('audio', new File([blob], `answer.${extensionFor(mimeType)}`, { type: blob.type || mimeType }))
+  const { data } = await api.post(`/interviews/${sessionId}/answer`, form, { timeout: AUDIO_TIMEOUT_MS })
   return data
 }
 

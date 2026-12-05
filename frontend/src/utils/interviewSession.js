@@ -21,7 +21,10 @@ export function createSession({ started, role, now = Date.now() }) {
 }
 
 export function applyAnswer(state, answerText, response, now = Date.now()) {
-  const transcript = [...state.transcript, { from: 'user', text: answerText, at: now }]
+  const answer = { from: 'user', text: answerText, at: now }
+  // A spoken answer keeps the stored recording's id, so the transcript can play it back.
+  if (response.voice) answer.audioMessageId = response.voice.message_id
+  const transcript = [...state.transcript, answer]
   const next = response.next_question
   if (next) transcript.push(aiMessage(next, now))
   return { ...state, transcript, current: next ?? null, complete: response.session_complete }

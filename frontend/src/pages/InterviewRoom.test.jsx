@@ -1,7 +1,7 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { finishInterview, submitAnswer } from '@/api/interview'
+import { finishInterview, submitAnswer, submitVoiceAnswer } from '@/api/interview'
 import { createSession, loadSession, saveSession } from '@/utils/interviewSession'
 import { installFakeSpeech } from '@/test/fakeSpeech'
 import InterviewRoom from './InterviewRoom'
@@ -9,8 +9,43 @@ import InterviewRoom from './InterviewRoom'
 vi.mock('@/api/interview', async (importOriginal) => ({
   ...(await importOriginal()),
   submitAnswer: vi.fn(),
+  submitVoiceAnswer: vi.fn(),
   finishInterview: vi.fn(),
 }))
+
+vi.mock('@/components/interview/AudioPlayer', () => ({
+  default: ({ label, messageId }) => <div data-testid="player" data-label={label} data-message-id={messageId ?? ''} />,
+}))
+
+class FakeRecorder {
+  static isTypeSupported = () => true
+
+  constructor(stream, options = {}) {
+    this.mimeType = options.mimeType ?? ''
+    this.state = 'inactive'
+  }
+
+  start() {
+    this.state = 'recording'
+  }
+
+  stop() {
+    this.state = 'inactive'
+    this.ondataavailable?.({ data: new Blob(['voice'], { type: this.mimeType }) })
+    this.onstop?.()
+  }
+}
+
+beforeEach(() => {
+  const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] }))
+  Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+  vi.stubGlobal('MediaRecorder', FakeRecorder)
+})
+
+afterEach(() => {
+  delete navigator.mediaDevices
+  vi.unstubAllGlobals()
+})
 
 const question = (overrides = {}) => ({
   message_id: 1,
@@ -104,15 +139,78 @@ test('the elapsed timer continues from when the session started and ticks', () =
   }
 })
 
-test('the room opens on the text answer box and its Voice tab cannot send until audio upload exists', async () => {
+async function recordVoice(user) {
+  await user.click(screen.getByRole('button', { name: 'Voice' }))
+  await user.click(screen.getByRole('button', { name: 'Start recording' }))
+  await user.click(await screen.findByRole('button', { name: 'Stop recording' }))
+}
+
+const voiceResponse = (overrides = {}) => ({
+  ...next(),
+  voice: {
+    message_id: 41,
+    transcript: 'An index speeds up reads.',
+    fluency_score: 70,
+    pronunciation_notes: '',
+    filler_words: [],
+  },
+  ...overrides,
+})
+
+test('the room opens on the text answer box and the Voice tab can send a recording', async () => {
+  submitVoiceAnswer.mockResolvedValue(voiceResponse())
   const user = renderRoom()
 
   expect(answerBox()).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Voice' }))
+  await recordVoice(user)
+  expect(send()).toBeEnabled()
+  await user.click(send())
 
-  expect(screen.getByRole('button', { name: 'Start recording' })).toBeInTheDocument()
-  expect(send()).toBeDisabled()
+  expect(submitVoiceAnswer).toHaveBeenCalledWith(7, expect.any(Blob), 'audio/webm;codecs=opus')
   expect(submitAnswer).not.toHaveBeenCalled()
+})
+
+test('a voice answer shows its transcript and player, then the next question', async () => {
+  submitVoiceAnswer.mockResolvedValue(voiceResponse())
+  const user = renderRoom()
+  await recordVoice(user)
+
+  await user.click(send())
+
+  expect(await screen.findByText('Question 2 of 6')).toBeInTheDocument()
+  const answer = log().getByText('An index speeds up reads.').closest('article')
+  expect(within(answer).getByText(/^Voice · /)).toBeInTheDocument()
+  expect(within(answer).getByTestId('player')).toHaveAttribute('data-label', 'Your answer')
+  expect(within(answer).getByTestId('player')).toHaveAttribute('data-message-id', '41')
+  expect(log().getByText('What is a join?')).toBeInTheDocument()
+})
+
+test('a voice answer survives a reload', async () => {
+  submitVoiceAnswer.mockResolvedValue(voiceResponse())
+  const user = renderRoom()
+  await recordVoice(user)
+  await user.click(send())
+  await screen.findByText('Question 2 of 6')
+
+  cleanup()
+  renderRoom()
+
+  const answer = log().getByText('An index speeds up reads.').closest('article')
+  expect(within(answer).getByTestId('player')).toHaveAttribute('data-message-id', '41')
+})
+
+test('a failed voice send keeps the recording and shows the Vietnamese error', async () => {
+  submitVoiceAnswer.mockRejectedValueOnce(
+    Object.assign(new Error('x'), { response: { status: 503, data: { error: { code: 'AI_UNAVAILABLE' } }, headers: {} } }),
+  )
+  const user = renderRoom()
+  await recordVoice(user)
+
+  await user.click(send())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Dịch vụ AI tạm thời không phản hồi')
+  expect(send()).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Re-record' })).toBeEnabled()
 })
 
 test('the code block can be added and removed', async () => {

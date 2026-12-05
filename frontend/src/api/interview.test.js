@@ -7,6 +7,7 @@ import {
   finishInterview,
   startInterview,
   submitAnswer,
+  submitVoiceAnswer,
 } from './interview'
 
 afterEach(() => vi.restoreAllMocks())
@@ -111,4 +112,18 @@ test('fetchAnswerAudio downloads the recording of one answer as a blob, allowing
 
   expect(await fetchAnswerAudio(7, 42, { signal })).toBe(blob)
   expect(get).toHaveBeenCalledWith('/interviews/7/answers/42/audio', { responseType: 'blob', signal, timeout: 120000 })
+})
+
+test('submitVoiceAnswer posts the recording as multipart audio with the long timeout', async () => {
+  const data = { session_complete: false }
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ data })
+
+  expect(await submitVoiceAnswer(7, new Blob(['voice'], { type: 'audio/webm' }), 'audio/webm;codecs=opus')).toEqual(data)
+
+  const [url, form, config] = post.mock.calls[0]
+  expect(url).toBe('/interviews/7/answer')
+  const file = form.get('audio')
+  expect(file).toBeInstanceOf(File)
+  expect(file.name).toBe('answer.webm')
+  expect(config).toEqual({ timeout: 120000 })
 })

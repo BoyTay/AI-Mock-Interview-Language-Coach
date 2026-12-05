@@ -15,11 +15,16 @@ const LIMIT_MINUTES = DEFAULT_MAX_SECONDS / 60
 
 // `onSendAudio(blob, mimeType)` is optional: until the page can upload audio, Send answer stays locked.
 // `onRecordStart()` runs just before the microphone opens, so the room can stop reading a question aloud.
-export default function VoiceDock({ sending, onSendAudio, onRecordStart }) {
+export default function VoiceDock({ sending, onSendAudio, onRecordStart, retryIn = 0 }) {
   const { status, error, blob, mimeType, seconds, limitReached, level, start, stop, reset } = useAudioRecorder()
   const recording = status === 'recording'
   const recorded = status === 'recorded'
-  const canSend = Boolean(onSendAudio) && recorded && !sending
+  const canSend = Boolean(onSendAudio) && recorded && !sending && !(retryIn > 0)
+
+  async function send() {
+    // An accepted answer clears the take; a refused one stays so it can be sent again.
+    if (await onSendAudio(blob, mimeType)) reset()
+  }
 
   async function startRecording() {
     onRecordStart?.()
@@ -103,11 +108,17 @@ export default function VoiceDock({ sending, onSendAudio, onRecordStart }) {
             type="button"
             disabled={!canSend}
             aria-describedby={onSendAudio ? undefined : 'voice-send-note'}
-            onClick={() => onSendAudio(blob, mimeType)}
+            onClick={send}
             className={primaryButton}
           >
-            Send answer
-            <ArrowRight className="size-4" aria-hidden="true" />
+            {retryIn > 0 ? (
+              `Thử lại sau ${retryIn}s`
+            ) : (
+              <>
+                Send answer
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </>
+            )}
           </button>
         </div>
       </div>

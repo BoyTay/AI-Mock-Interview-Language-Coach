@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { describeInterviewError, finishInterview, submitAnswer } from '@/api/interview'
+import { describeInterviewError, finishInterview, submitAnswer, submitVoiceAnswer } from '@/api/interview'
 import Card from '@/components/common/Card'
 import AnswerDock from '@/components/interview/AnswerDock'
 import CompleteCard from '@/components/interview/CompleteCard'
@@ -77,14 +77,15 @@ export default function InterviewRoom() {
     if (value === 'off') stopSpeaking()
   }
 
-  async function onSend(answer) {
+  // Text and voice answers share the sending state, the error and the countdown.
+  async function sendAnswer(submit, textOf) {
     stopSpeaking()
     setSending(true)
     setSendError(null)
     sendCountdown.clear()
     try {
-      const response = await submitAnswer(room.sessionId, answer)
-      const next = applyAnswer(room, answer, response)
+      const response = await submit()
+      const next = applyAnswer(room, textOf(response), response)
       saveSession(next)
       setRoom(next)
       return true
@@ -96,6 +97,14 @@ export default function InterviewRoom() {
     } finally {
       setSending(false)
     }
+  }
+
+  function onSend(answer) {
+    return sendAnswer(() => submitAnswer(room.sessionId, answer), () => answer)
+  }
+
+  function onSendAudio(blob, mimeType) {
+    return sendAnswer(() => submitVoiceAnswer(room.sessionId, blob, mimeType), (response) => response.voice?.transcript ?? '')
   }
 
   async function onFinish() {
@@ -158,19 +167,21 @@ export default function InterviewRoom() {
         <Card role="region" aria-label="Conversation" className="flex min-w-0 flex-[6_1_480px] flex-col overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
             <span className="text-[15px] font-semibold text-slate-50">Live transcript</span>
-            <span className="font-mono text-xs text-slate-400">Text answers</span>
+            <span className="font-mono text-xs text-slate-400">Text and voice answers</span>
           </div>
           <Transcript
             messages={transcript}
             startedAt={room.startedAt}
             awaitingAnswer={!room.complete && !sending}
             thinking={sending}
+            sessionId={room.sessionId}
           />
           {room.complete ? (
             <CompleteCard busy={finishing} error={finishText} retryIn={finishCountdown.secondsLeft} onFinish={onFinish} />
           ) : (
             <AnswerDock
               onSend={onSend}
+              onSendAudio={onSendAudio}
               onRecordStart={stopSpeaking}
               sending={sending}
               error={sendError?.text(sendCountdown.remaining)}

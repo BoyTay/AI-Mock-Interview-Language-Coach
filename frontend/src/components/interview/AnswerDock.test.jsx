@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnswerDock from './AnswerDock'
 
@@ -215,4 +215,58 @@ describe('the typed answer is kept as a draft', () => {
     await new Promise((resolve) => setTimeout(resolve, 2100))
     expect(localStorage.length).toBe(0)
   }, 5000)
+})
+
+describe('sending a voice answer', () => {
+  async function recordOne(user) {
+    await user.click(tab('Voice'))
+    await user.click(screen.getByRole('button', { name: 'Start recording' }))
+    await user.click(await screen.findByRole('button', { name: 'Stop recording' }))
+  }
+
+  test('a recording is sent with onSendAudio and cleared when accepted', async () => {
+    const onSendAudio = vi.fn(async () => true)
+    const user = setup({ onSendAudio })
+    await recordOne(user)
+
+    await user.click(send())
+
+    expect(onSendAudio).toHaveBeenCalledWith(expect.any(Blob), 'audio/webm;codecs=opus')
+    expect(await screen.findByRole('button', { name: 'Start recording' })).toBeInTheDocument()
+    expect(send()).toBeDisabled()
+  })
+
+  test('a refused recording stays so it can be sent again', async () => {
+    const onSendAudio = vi.fn(async () => false)
+    const user = setup({ onSendAudio })
+    await recordOne(user)
+
+    await user.click(send())
+
+    await waitFor(() => expect(onSendAudio).toHaveBeenCalledTimes(1))
+    expect(send()).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Stop recording' })).not.toBeInTheDocument()
+  })
+
+  test('voice send is locked while sending', async () => {
+    const onSendAudio = vi.fn(async () => true)
+    const user = userEvent.setup()
+    const { rerender } = render(<AnswerDock onSend={vi.fn()} onSendAudio={onSendAudio} sending={false} />)
+    await recordOne(user)
+
+    rerender(<AnswerDock onSend={vi.fn()} onSendAudio={onSendAudio} sending />)
+
+    expect(send()).toBeDisabled()
+  })
+
+  test('voice send counts down while the server asks to wait', async () => {
+    const onSendAudio = vi.fn(async () => false)
+    const user = userEvent.setup()
+    const { rerender } = render(<AnswerDock onSend={vi.fn()} onSendAudio={onSendAudio} sending={false} />)
+    await recordOne(user)
+
+    rerender(<AnswerDock onSend={vi.fn()} onSendAudio={onSendAudio} sending={false} retryIn={4} />)
+
+    expect(screen.getByRole('button', { name: 'Thử lại sau 4s' })).toBeDisabled()
+  })
 })
