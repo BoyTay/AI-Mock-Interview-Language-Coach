@@ -181,7 +181,7 @@ export default function InterviewRoom() {
           ) : (
             <AnswerDock
               onSend={onSend}
-              onSendAudio={onSendAudio}
+              // onSendAudio={onSendAudio}
               onRecordStart={stopSpeaking}
               sending={sending}
               error={sendError?.text(sendCountdown.remaining)}
