@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import re
+import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -92,7 +93,8 @@ def _interview() -> dict:
         "next_ai_question": "",
         "extracted_mistake_card": {
             "should_create": True,
-            "front": "What does a database index do?",
+            # Unique per reply: the app keeps one card per front/back, and a rerun of the specs needs a new, due card.
+            "front": f"What does a database index do? ({uuid.uuid4().hex[:6]})",
             "back": "It lets the database find rows without scanning the whole table.",
         },
     }
