@@ -407,7 +407,10 @@ def build_gateway(settings: Settings) -> GeminiGateway:
     config = GatewayConfig(
         timeout_s=settings.gemini_timeout_seconds, audio_timeout_s=settings.gemini_audio_timeout_seconds
     )
-    return GeminiGateway(genai.Client(api_key=settings.gemini_api_key), config)
+    options = {}
+    if settings.gemini_base_url:
+        options["http_options"] = types.HttpOptions(base_url=settings.gemini_base_url)
+    return GeminiGateway(genai.Client(api_key=settings.gemini_api_key, **options), config)
 
 
 def _with_timeout(config, timeout_s: float):

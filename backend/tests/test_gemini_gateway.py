@@ -324,3 +324,28 @@ def test_default_limiter_comes_from_settings():
     with ai_request(user_id=99, budget_s=None):
         h.generate()
     assert get_rate_limiter().used(99) == 1
+
+
+# --- GEMINI_BASE_URL ----------------------------------------------------------------------------------------------
+
+
+def _base_url(gateway) -> str:
+    return str(gateway.client._api_client._http_options.base_url)
+
+
+def test_build_gateway_uses_base_url_when_set():
+    from app.core.config import Settings
+    from app.services.gemini_gateway import build_gateway
+
+    gateway = build_gateway(Settings(database_url="sqlite://", gemini_api_key="k", gemini_base_url="http://fake:8090"))
+
+    assert _base_url(gateway).startswith("http://fake:8090")
+
+
+def test_build_gateway_default_base_url():
+    from app.core.config import Settings
+    from app.services.gemini_gateway import build_gateway
+
+    gateway = build_gateway(Settings(database_url="sqlite://", gemini_api_key="k"))
+
+    assert "generativelanguage.googleapis.com" in _base_url(gateway)
