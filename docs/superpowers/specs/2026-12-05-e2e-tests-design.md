@@ -27,6 +27,10 @@ The issue also asks for:
 ## Decisions taken with the user
 
 - **Voice answers get connected in the interview room as part of this issue.** Today the backend accepts them (`POST /interviews/{id}/answer` with a multipart field `audio`, PR #69). But the room's Voice tab only records: `AnswerDock` gets no `onSendAudio`, so "Send answer" stays locked. The browser flow must cover a voice answer, so the room has to be able to send one.
+- **The CV is uploaded through the API, not the browser.**
+  - The Profile page (`frontend/src/pages/Profile.jsx`) shows only its title. No screen calls `POST /profile/upload-cv` yet, although the endpoint exists (issue #6) and there is a mockup in `design/Profile.dc.html`.
+  - `interview.spec` therefore uploads `cv.pdf` with Playwright's `request` context as its first step. It checks the response has extracted text. The rest of the flow runs in the browser.
+  - Building the Profile screen is a separate issue. It is not part of #38.
 - **Gemini is replaced by a fake Gemini server (approach A).** It is a small HTTP service that answers the same URLs as Google's Gemini API. In the test stack, the backend gets a new setting, `GEMINI_BASE_URL`, that points it at the fake. Everything else runs for real: the google-genai SDK, the gateway with its timeouts and retries, Postgres, ffprobe and the browser.
 
 ## Approaches considered
@@ -59,6 +63,7 @@ The issue also asks for:
 - No visual-regression or screenshot comparison.
 - No browsers other than Chromium.
 - No load or performance tests.
+- No Profile screen (see the decisions above).
 - No real Gemini calls in CI, and no Gemini key stored in GitHub.
 
 ## Anti-goals (would make this a failure even if it works)
@@ -73,11 +78,17 @@ The issue also asks for:
 - The frontend's API address comes from `VITE_API_BASE_URL`; the default is `http://localhost:8000/api/v1`.
 - **Gemini calls go through `backend/app/services/gemini_gateway.py`** (`build_gateway(settings)` creates the `genai.Client`). The SDK's `HttpOptions.base_url` lets the client point at another host. The test stack sets a dummy `GEMINI_API_KEY`, because `build_gateway` refuses to run without a key.
 - **Interview answer checks:**
-  - A voice answer may be at most 3:00.
-  - An interview voice answer has no minimum length. Only Speaking has the 30 s rule. (Builder: confirm against `routes_interview.py` / `audio_upload.py`.)
+  - A voice answer may be at most 3:00 (`routes_interview.py:85`, `:151`).
+  - An interview voice answer has no minimum length. The 30 s minimum applies only where `min_seconds` is passed, which is Speaking (`audio_upload.py:54`).
   - Audio is measured with ffprobe in the backend image.
-- **Flashcards:** the review page lists cards that are due now (`fetchDueFlashcards`). A card created today must show up there. (Builder: confirm with `sm2_scheduler`; if new cards are not due on creation, the spec reviews whatever the page offers, and this note is updated.)
-- **The real-Gemini run must fit the free tier** (about 20 calls a day). The interview spec uses 2 questions (1 text, 1 voice) and the fake replies avoid follow-ups. A real run may still produce follow-ups.
+  - A voice answer whose transcript is empty gets 422 `NO_SPEECH_DETECTED` (`interview_service.py:217-219`). So the fake microphone must play real speech, not a tone.
+- **Flashcards:** a new card is due the day it is created. `next_review_date` defaults to `CURRENT_DATE` (`models/mistake_card.py:22`), and the due query is `<= date.today()` (`routes_flashcards.py:60`).
+- **Interview setup** offers only 4, 6, 8 or 10 questions (`utils/interview.js:2`). The backend accepts 1–10. Finishing needs at least one answer, and End Session scores only the answered questions (`interview_service.py:295-297`).
+- **Follow-ups don't depend on scores.** The policy uses the evaluation's `should_ask_followup`, `is_on_topic` and `next_ai_question` (`interview_policy.py:38-44`). An off-topic answer always gets a "Let's get back to the question…" follow-up.
+- **Writing corrections are checked against the essay** (`english_coach.py:105-110`). An `original_sentence` that is not in the essay word for word makes the coach ask again. That shows up as extra calls, not as a visible error.
+- **Migrations are a manual step.** The dev stack runs `alembic upgrade head` by hand (README), and the backend image only starts uvicorn. The default profile is created by migration 0002, so the test stack must run Alembic explicitly; `init_db.sql` alone is not enough.
+- **Seeding:** `scripts/seed_questions.py` loads all 80 questions. `--file` takes a smaller file.
+- **The real-Gemini run must fit the free tier** (about 20 calls a day). The interview spec answers two questions (1 text, 1 voice), then ends the session (see Playwright below).
 
 ## Design
 
@@ -118,11 +129,13 @@ The issue also asks for:
   An unknown schema gets a 400, so a new schema fails loudly instead of quietly.
 - **The replies must pass the app's own checks** (see `english_coach`, `ai_interviewer`, `report_writer`), for example:
   - **Writing:** a band in 0.5 steps, and one `sentence_correction` whose `original_sentence` is the first sentence of the essay, copied exactly from the user prompt. The spec types a fixed essay, so the correction is predictable.
-  - **Interview evaluations:** scores high enough that the policy asks no follow-up, so the session ends after the planned questions.
+  - **Interview evaluations:** `should_ask_followup: false`, `is_on_topic: true` and an empty `next_ai_question`, so the policy moves on to the next main question. High scores alone would not do it.
   - **Voice evaluation:** a fixed transcript, for example "An index lets the database find rows without scanning the whole table." The spec checks this text appears in the room.
   - **Report:** valid tags and text.
 - **Embeddings:** deterministic 768-dimension vectors, derived from a hash of the text, so RAG works and question retrieval is stable.
-- **Fault injection:** if the user prompt contains the marker `E2E_FAIL_BUSY`, the fake answers with 429 `RESOURCE_EXHAUSTED` and a per-minute `RetryInfo` of `3s`. After the gateway's own retry, the user sees the Vietnamese `AI_BUSY` message with a countdown. That proves the #37 path end to end.
+- **Fault injection:** if the user prompt contains the marker `E2E_FAIL_BUSY`, the fake answers with 429 `RESOURCE_EXHAUSTED` and a `RetryInfo` of `3s`.
+  - The 429 must carry no `QuotaFailure` whose `quotaId` contains "PerDay". Otherwise the gateway treats it as the daily quota running out and remembers it until Pacific midnight.
+  - The gateway tries three times (`max_retries=2`), about 6–7 s in all. Then the user sees the Vietnamese `AI_BUSY` message with a 3 s countdown. The spec's timeouts allow for that.
 - **No real network:** the service never calls Google.
 - **Its own small tests** (pytest, run in CI): each schema gets a reply that parses as that schema, and the marker gets a 429.
 
@@ -143,9 +156,8 @@ The issue also asks for:
   - CORS allowing `http://localhost:5174`
 - **Frontend** builds with `VITE_API_BASE_URL=http://localhost:8001/api/v1`.
 - **Setup:**
-  - migrations run the same way the dev stack runs them;
-  - the question bank is seeded with `scripts/seed_questions.py` (embeddings come from the fake);
-  - a small number of questions in one role/category is enough, as long as starting a 2-question session works.
+  - run `alembic upgrade head` explicitly, because the image does not run it;
+  - seed the question bank with `scripts/seed_questions.py` (embeddings come from the fake). The full bank or a smaller file via `--file` both work, as long as a 4-question session can start.
 - **One command brings it up and seeds it.** For example `npm run e2e:up` in `e2e/`, or a short script. The README documents it.
 
 ### 5. Playwright (`e2e/`)
@@ -153,15 +165,17 @@ The issue also asks for:
 - **Files:**
   - `e2e/package.json` with `@playwright/test`
   - `playwright.config.ts|js` with `baseURL` `http://localhost:5174` and Chromium only
-  - `e2e/fixtures/`: `cv.pdf` (a one-page CV with text) and `answer.wav` (a few seconds of speech-like audio for the fake microphone)
+  - `e2e/fixtures/`:
+    - `cv.pdf`: a one-page made-up CV with text.
+    - `answer.wav`: about 5–8 seconds of real English speech, produced with text-to-speech and committed, for example a short sentence about database indexes. A tone would get `NO_SPEECH_DETECTED` in real mode.
 - **Chromium flags:** `--use-fake-ui-for-media-stream`, `--use-fake-device-for-media-stream`, `--use-file-for-fake-audio-capture=<fixtures/answer.wav>`.
 - **Specs:**
   1. **`interview.spec`:**
-     - Profile → upload `cv.pdf` → the profile shows text taken from it.
-     - Interview setup → 2 questions → start.
+     - Through the API: upload `cv.pdf` to `/profile/upload-cv`. The response has extracted text.
+     - Interview setup → 4 questions → start.
      - Answer question 1 by text.
      - Answer question 2 by voice: record for a few seconds, stop, send. The voice transcript appears in the room.
-     - Finish → the report shows scores for both questions and a player for the voice answer.
+     - End Session → "End and see report". The report shows the two answered questions and a player for the voice answer.
      - "Add to Mistake Flashcards" on one question.
      - Flashcards page → the card is there → review it (pick a rating).
      - Dashboard → sessions, interviews and flashcard counts reflect the run.
@@ -176,7 +190,8 @@ The issue also asks for:
 - **Isolation:** each spec starts from a state it creates. Specs run one at a time (`workers: 1`), because the app has a single default profile.
 - **Assertions** use roles and labels, the same as the vitest tests.
 - **Real-Gemini mode:** content-specific checks (the fixed transcript, the first-sentence correction, the busy marker) live behind a flag (`E2E_REAL_GEMINI=1`). With the flag on:
-  - `interview.spec` and `writing.spec` check only structure: a band shows, the report has two questions, at least one correction exists or the test notes there were none;
+  - `interview.spec` and `writing.spec` check only structure: a band shows, the report has at least one scored question, at least one correction exists or the test notes there were none;
+  - after the voice answer, `interview.spec` ends the session whatever comes next. A recorded answer will likely be judged off topic and get a follow-up;
   - `ai-errors.spec` is skipped.
 - **On failure** Playwright keeps a trace, a screenshot and a video. CI uploads them as an artifact.
 
@@ -198,7 +213,8 @@ The issue also asks for:
 ### 7. The manual real-Gemini run
 
 - **Done only after the user says ok in chat.** It needs the user's real key and spends free-tier calls; expect about 8–12.
-- **How:** run the dev stack (real Gemini, normal DB), then run the specs against it with `E2E_REAL_GEMINI=1`, base URL `http://localhost:5173`, and `ai-errors.spec` skipped. It writes into the dev DB: one profile CV update, one session, one writing submission and two flashcards. The user is told this before the run.
+- **How:** run the dev stack (real Gemini, normal DB), then run the specs against it with `E2E_REAL_GEMINI=1`, base URL `http://localhost:5173`, and `ai-errors.spec` skipped.
+- **It writes into the dev DB:** the profile's CV is replaced by the made-up `cv.pdf`, and one session, one writing submission and two flashcards are added. The user is told this before the run, including that their own CV text is overwritten. A backup is taken first.
 - **Written to `docs/e2e/2026-12-xx-real-gemini-run.md`:**
   - date and commit;
   - which specs passed;
@@ -214,7 +230,7 @@ The issue also asks for:
 - Exact selectors, and how the specs wait for each state.
 - Whether the e2e stack's frontend runs Vite dev or a built `vite preview`. Pick whichever is stable in CI; say why in the plan.
 - How seeding is triggered (a one-shot compose service, or a script step).
-- The fixture CV's content (made up, no real person) and how `answer.wav` is produced (generated tone or TTS, committed as a small file).
+- The fixture CV's content (made up, no real person), and which TTS tool produces `answer.wav`.
 - Node and Playwright versions. Pin them.
 
 ## Success looks like
