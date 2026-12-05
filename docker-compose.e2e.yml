@@ -1,5 +1,5 @@
 # The end-to-end test stack: its own project, containers, ports and volumes, so it never touches the dev stack.
-# It needs no .env: Gemini is a local fake and the database password is a throwaway.
+# It needs no .env: Gemini is a local fake, and the database has no password (see db below).
 #   bash e2e/stack.sh up | seed | down | logs
 name: devcoach-e2e
 
@@ -9,8 +9,10 @@ services:
     container_name: devcoach_e2e_postgres
     environment:
       POSTGRES_USER: devcoach_e2e
-      POSTGRES_PASSWORD: devcoach_e2e
       POSTGRES_DB: devcoach_e2e
+      # No password: this throwaway database publishes no port, so only the stack's own containers can reach it.
+      # Keeping a password literal out of the repo also keeps secret scanners quiet.
+      POSTGRES_HOST_AUTH_METHOD: trust
     volumes:
       - e2e_pgdata:/var/lib/postgresql/data
       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
@@ -33,7 +35,7 @@ services:
     # The code is baked into the image (no --reload, no source mount): the stack tests what was built.
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
-      DATABASE_URL: postgresql://devcoach_e2e:devcoach_e2e@db:5432/devcoach_e2e
+      DATABASE_URL: postgresql://devcoach_e2e@db:5432/devcoach_e2e
       GEMINI_API_KEY: e2e-dummy-key
       GEMINI_BASE_URL: http://fake-gemini:8090
       AI_RATE_LIMIT_PER_MINUTE: "0"
