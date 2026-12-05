@@ -49,6 +49,8 @@ test('upload CV, answer by text and voice, report, flashcard, dashboard', async 
   await expect(voiceAnswer).toHaveCount(1)
   if (!REAL) await expect(voiceAnswer).toContainText(FAKE_TRANSCRIPT)
   await expect(voiceAnswer.getByRole('slider', { name: 'Your answer position' })).toBeVisible()
+  // Play is enabled only once the recording has downloaded from the server; the slider shows while loading too.
+  await expect(voiceAnswer.getByRole('button', { name: 'Play recording' })).toBeEnabled()
 
   // 5. End the session and read the report.
   await page.getByRole('button', { name: 'End Session' }).click()
@@ -59,12 +61,13 @@ test('upload CV, answer by text and voice, report, flashcard, dashboard', async 
   if (REAL) await expect(headers.first()).toBeVisible()
   else await expect(headers).toHaveCount(2)
 
-  // The spoken answer can be played back from the report.
+  // The spoken answer can be played back from the report: its player loads the recording from the server.
   const players = page.getByRole('slider', { name: /^(Your answer|Follow-up \d+) position$/ })
   for (let i = 0; i < (await headers.count()) && (await players.count()) === 0; i += 1) {
     if ((await headers.nth(i).getAttribute('aria-expanded')) !== 'true') await headers.nth(i).click()
   }
   await expect(players.first()).toBeVisible()
+  await expect(breakdown.getByRole('button', { name: 'Play recording' }).first()).toBeEnabled()
 
   // 6. Save the open question as a flashcard.
   const add = breakdown.getByRole('button', { name: 'Add to Mistake Flashcards' }).first()
