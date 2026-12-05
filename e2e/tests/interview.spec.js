@@ -39,7 +39,8 @@ test('upload CV, answer by text and voice, report, flashcard, dashboard', async 
   before = await articleCount(page)
   await page.getByRole('button', { name: 'Voice' }).click()
   await page.getByRole('button', { name: 'Start recording' }).click()
-  await expect(page.getByLabel('Recording duration')).toHaveText(/0:0[3-9]|0:[1-5]\d/, { timeout: 15_000 })
+  // answer.wav is a 6 s sentence: record all of it, or real Gemini hears half a sentence and calls it "no speech".
+  await expect(page.getByLabel('Recording duration')).toHaveText(/0:0[7-9]|0:[1-5]\d/, { timeout: 20_000 })
   await page.getByRole('button', { name: 'Stop recording' }).click()
   await page.getByRole('button', { name: 'Send answer' }).click()
   await waitForAiReply(page, before)
