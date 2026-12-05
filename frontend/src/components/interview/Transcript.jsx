@@ -1,12 +1,13 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import Badge from '@/components/common/Badge'
+import AudioPlayer from '@/components/interview/AudioPlayer'
 import { cn } from '@/lib/utils'
 import { formatMmSs } from '@/utils/time'
 
 function metaFor(message, startedAt, awaiting) {
   const time = formatMmSs((message.at - startedAt) / 1000)
-  if (message.from === 'user') return `Text · ${time}`
+  if (message.from === 'user') return `${message.audioMessageId != null ? 'Voice' : 'Text'} · ${time}`
   const parts = [`Q${message.index}`]
   if (message.followUp) parts.push('follow-up')
   parts.push(time)
@@ -14,7 +15,7 @@ function metaFor(message, startedAt, awaiting) {
   return parts.join(' · ')
 }
 
-export default function Transcript({ messages, startedAt, awaitingAnswer, thinking }) {
+export default function Transcript({ messages, startedAt, awaitingAnswer, thinking, sessionId }) {
   const scroller = useRef(null)
 
   // Keep the newest message in view.
@@ -58,6 +59,9 @@ export default function Transcript({ messages, startedAt, awaitingAnswer, thinki
               <div className="whitespace-pre-wrap break-words rounded-[14px_4px_14px_14px] bg-indigo-600 px-3.5 py-3 text-sm leading-[1.55] text-white">
                 {m.text}
               </div>
+              {m.audioMessageId != null && (
+                <AudioPlayer sessionId={sessionId} messageId={m.audioMessageId} label="Your answer" />
+              )}
               <span className="font-mono text-[11px] text-slate-400">{meta}</span>
             </div>
           </article>

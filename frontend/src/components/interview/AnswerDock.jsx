@@ -76,7 +76,7 @@ export default function AnswerDock({
         ))}
       </div>
       {mode === 'voice' ? (
-        <VoiceDock sending={sending} onSendAudio={onSendAudio} onRecordStart={onRecordStart} />
+        <VoiceDock sending={sending} onSendAudio={onSendAudio} onRecordStart={onRecordStart} retryIn={retryIn} />
       ) : (
         <>
           <label htmlFor="answer-text" className="sr-only">

@@ -1,5 +1,7 @@
 # AI Mock Interview & Language Coach (DevCoach AI)
 
+[![CI](https://github.com/BoyTay/AI-Mock-Interview-Language-Coach/actions/workflows/ci.yml/badge.svg)](https://github.com/BoyTay/AI-Mock-Interview-Language-Coach/actions/workflows/ci.yml)
+
 Nền tảng web luyện phỏng vấn kỹ thuật và tiếng Anh bằng AI, dành cho sinh viên và lập trình viên Software Engineering.
 
 > Trạng thái hiện tại: đã có thiết kế giao diện, hạ tầng Docker, CSDL, khung FastAPI và frontend React với 4 màn hình (Dashboard, Mock Interview, English Writing Coach, Mistake Flashcards) chạy bằng dữ liệu mẫu trong `frontend/src/mocks/`. Riêng màn English Writing Coach đã nối API thật (đề, chấm điểm); các màn còn lại chưa nối.
@@ -85,6 +87,27 @@ docker compose up -d --build
 - API Writing: `POST /api/v1/english/writing/evaluate` (`task_type` là `IELTS_TASK2` hoặc `TECH_STANDUP`, `prompt_topic`, `user_essay` 50-5000 ký tự; `word_count` do server tính; lưu vào `writing_submissions`; trả `band_delta` so với bài trước cùng loại và cập nhật `streak_days`, `last_active_date`), `GET /api/v1/english/writing` (lịch sử 50 bài gần nhất) và `GET /api/v1/english/writing/{id}` (404 `SUBMISSION_NOT_FOUND`)
 - Kho đề Writing (`app/services/writing_prompts.py`): 12 đề IELTS Task 2 (chủ đề công nghệ, giáo dục) và 5 đề Daily Standup. `GET /api/v1/english/writing/prompts?task_type=IELTS_TASK2|TECH_STANDUP` trả một đề ngẫu nhiên kèm `min_words`, `max_words` (null nếu không giới hạn) và `suggested_minutes` (Task 2: 250 từ / 40 phút; Standup: 80-120 từ / 5 phút)
 - API hồ sơ (người dùng mặc định, chưa có đăng nhập): `GET/PUT /api/v1/profile` (tên, vai trò mục tiêu, mục tiêu tiếng Anh) và `POST /api/v1/profile/upload-cv` (multipart, trường `file`, chỉ PDF, tối đa 5 MB; lưu văn bản vào `cv_text`, không lưu file PDF; PDF ảnh quét trả 422 `CV_NO_TEXT_LAYER`; CV quá 20 trang hoặc 50.000 ký tự trả 422 `CV_TOO_LONG`)
+
+## Kiểm thử end-to-end
+
+Playwright chạy luồng chính trên trình duyệt Chromium thật, với Gemini được thay bằng một server giả (`e2e/fake_gemini/`), nên không cần API key và không tốn quota:
+
+- **Phỏng vấn:** tải CV (qua API) → tạo buổi 4 câu → trả lời bằng chữ → trả lời bằng giọng nói (micro giả phát `e2e/fixtures/answer.wav`) → xem báo cáo → thêm thẻ → ôn thẻ → Dashboard.
+- **Writing:** nộp bài Daily Standup → xem lỗi đã sửa → lưu thẻ.
+- **Lỗi AI:** AI quá tải hiện thông báo tiếng Việt, nút đếm ngược rồi mở lại.
+
+Bộ chạy thử dùng stack riêng (`docker-compose.e2e.yml`): container `devcoach_e2e_*`, frontend cổng 5174, backend cổng 8001, volume riêng, không cần `.env`. Có thể chạy song song với stack phát triển mà không đụng dữ liệu của nó.
+
+```bash
+bash e2e/stack.sh up                  # build, khởi động, migrate, nạp 80 câu hỏi
+cd e2e && npm ci && npx playwright install chromium
+npm test                              # chạy 3 spec
+bash ../e2e/stack.sh down             # xoá container và volume của stack thử
+```
+
+Chi tiết thêm trong `e2e/README.md`.
+
+**CI:** GitHub Actions (`.github/workflows/ci.yml`) chạy ở mỗi lần push và mỗi pull request vào `main`: test backend, test server Gemini giả, test và build frontend, rồi các spec end-to-end. Kết quả xem ở tab **Actions** của repo. Khi spec end-to-end hỏng, báo cáo Playwright (ảnh chụp, video, trace) và log của stack được đính kèm ở mục **Artifacts** của lần chạy đó. Workflow không dùng secret nào.
 
 ## Lỗi khi gọi AI
 

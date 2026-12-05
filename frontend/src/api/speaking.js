@@ -1,15 +1,9 @@
 import { api } from './client'
 import { describeAiError } from '@/utils/aiErrors'
+import { extensionFor } from '@/utils/audio'
 
 // Grading uploads audio and calls Gemini, which can take much longer than the default 15s.
 export const EVALUATE_SPEECH_TIMEOUT_MS = 120000
-
-const EXTENSIONS = { 'audio/webm': 'webm', 'audio/mp4': 'mp4', 'audio/ogg': 'ogg', 'audio/wav': 'wav' }
-
-function extensionFor(mimeType) {
-  const base = (mimeType ?? '').split(';')[0].trim().toLowerCase()
-  return EXTENSIONS[base] ?? 'webm'
-}
 
 export async function fetchSpeakingPrompt() {
   const { data } = await api.get('/english/speaking/prompts')

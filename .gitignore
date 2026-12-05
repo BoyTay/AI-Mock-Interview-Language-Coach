@@ -16,3 +16,8 @@ backend/uploads/
 
 # database backups (scripts/backup_db.sh)
 backups/
+
+# end-to-end tests
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/

@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     # Must output 768 dimensions to fit question_bank.embedding.
     gemini_embedding_model: str = "gemini-embedding-001"
     # Longest wait for one Gemini call: text-only, and with a recording attached (longer to process).
+    # Another address for the Gemini API; only the end-to-end test stack sets it, to reach a fake Gemini.
+    gemini_base_url: str | None = None
     gemini_timeout_seconds: float = Field(default=45, gt=0)
     gemini_audio_timeout_seconds: float = Field(default=100, gt=0)
     # Comma-separated list of browser origins allowed to call the API.
