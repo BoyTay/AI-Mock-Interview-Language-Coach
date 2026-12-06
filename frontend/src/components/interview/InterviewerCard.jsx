@@ -14,7 +14,7 @@ const STATES = {
 
 const smallButton =
   'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50'
-const quiet = 'border-slate-700 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+const quiet = 'border-slate-500 text-slate-200 hover:border-slate-400 hover:bg-slate-800'
 
 // `readAloud` is 'on' | 'off', or null before the user has been asked.
 export default function InterviewerCard({
@@ -88,7 +88,7 @@ export default function InterviewerCard({
             onClick={() => onReadAloudChange(on ? 'off' : 'on')}
             className={cn(
               smallButton,
-              on ? 'border-indigo-600 bg-indigo-600/[.18] text-indigo-200 hover:bg-indigo-600/[.28]' : quiet,
+              on ? 'border-indigo-500 bg-indigo-600/[.18] text-indigo-200 hover:bg-indigo-600/[.28]' : quiet,
             )}
           >
             {on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}

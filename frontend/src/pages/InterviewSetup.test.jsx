@@ -61,6 +61,40 @@ test('a profile without a CV shows a notice with a link to upload one', async ()
   expect(screen.getByText('Profile page')).toBeInTheDocument()
 })
 
+const summaryValue = (term) => summary().getByText(term).closest('div').querySelector('dd')
+const PROFILE_NOTICE = "Couldn't load your saved profile. You can still type a role and start."
+
+test('shows loading in the summary while the profile loads', () => {
+  fetchProfile.mockReturnValue(new Promise(() => {}))
+  renderSetup()
+  expect(summaryValue('Role')).toHaveTextContent('Loading…')
+  expect(summaryValue('CV')).toHaveTextContent('Loading…')
+})
+
+test('shows a notice when the profile cannot load', async () => {
+  fetchProfile.mockRejectedValue(new Error('offline'))
+  const user = renderSetup()
+
+  expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_NOTICE)
+  expect(summaryValue('Role')).toHaveTextContent('Not set')
+  expect(summaryValue('CV')).toHaveTextContent('Unknown')
+  await user.type(role(), 'Go Developer')
+  expect(start()).toBeEnabled()
+})
+
+test('a late profile failure keeps the typed role', async () => {
+  let fail
+  fetchProfile.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)))
+  const user = renderSetup()
+
+  await user.type(role(), 'Go Developer')
+  expect(summaryValue('Role')).toHaveTextContent('Go Developer')
+  fail(new Error('offline'))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_NOTICE)
+  expect(role()).toHaveValue('Go Developer')
+})
+
 test('a profile with a CV shows no notice', async () => {
   renderSetup()
 
@@ -167,6 +201,26 @@ test('while starting it shows the preparing steps and can be cancelled', async (
   expect(role()).toHaveValue('Java Backend Developer')
 })
 
+test('Escape in the preparing dialog cancels the start and returns focus to Start session', async () => {
+  startInterview.mockImplementation(
+    (_, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })))
+      }),
+  )
+  const user = renderSetup()
+  await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
+
+  await user.click(start())
+  const dialog = screen.getByRole('dialog', { name: 'Preparing your session' })
+  expect(dialog).toContainElement(document.activeElement)
+  await user.keyboard('{Escape}')
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(start()).toHaveFocus()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 test('a failed start explains why, keeps the settings and offers to try again', async () => {
   startInterview.mockRejectedValueOnce(
     Object.assign(new Error('x'), { response: { status: 503, data: { error: { code: 'AI_UNAVAILABLE' } }, headers: {} } }),
@@ -201,4 +255,42 @@ test('a busy AI locks the start button until the wait is over', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('AI đang quá tải. Vui lòng thử lại sau 30 giây.')
   expect(screen.getByRole('button', { name: 'Thử lại sau 30s' })).toBeDisabled()
+})
+
+test('a busy start moves focus to the error, since Start session is locked', async () => {
+  startInterview.mockRejectedValueOnce(
+    Object.assign(new Error('x'), {
+      response: { status: 429, data: { error: { code: 'AI_BUSY', retry_after_seconds: 30 } }, headers: {} },
+    }),
+  )
+  const user = renderSetup()
+  await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
+
+  start().focus()
+  await user.keyboard('{Enter}')
+
+  const alert = await screen.findByRole('alert')
+  await waitFor(() => expect(alert).toHaveFocus())
+})
+
+test('the question count and difficulty move with the arrow keys, like radio groups', async () => {
+  const user = renderSetup()
+  await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
+  const counts = within(screen.getByRole('radiogroup', { name: 'Number of questions' }))
+  const six = counts.getByRole('radio', { name: '6' })
+  expect(six).toHaveAttribute('tabindex', '0')
+  expect(counts.getByRole('radio', { name: '8' })).toHaveAttribute('tabindex', '-1')
+
+  six.focus()
+  await user.keyboard('{ArrowRight}')
+  const eight = counts.getByRole('radio', { name: '8' })
+  expect(eight).toHaveAttribute('aria-checked', 'true')
+  expect(eight).toHaveFocus()
+  expect(summary().getByText('8')).toBeInTheDocument()
+
+  const levels = within(screen.getByRole('radiogroup', { name: 'Difficulty' }))
+  levels.getByRole('radio', { checked: true }).focus()
+  await user.keyboard('{ArrowUp}')
+  expect(levels.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'true')
+  expect(levels.getByRole('radio', { name: 'Easy' })).toHaveFocus()
 })

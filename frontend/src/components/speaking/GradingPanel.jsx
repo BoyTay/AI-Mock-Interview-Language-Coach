@@ -9,6 +9,7 @@ import { bandTone, wpmVerdict } from '@/utils/speaking'
 import { formatClock } from '@/utils/time'
 import MarkedTranscript from './MarkedTranscript'
 import SpeakingMistakes from './SpeakingMistakes'
+import useTablistKeys from '@/hooks/useTablistKeys'
 
 const CRITERIA = [
   ['fluency', 'Fluency'],
@@ -145,6 +146,7 @@ function Summary({ result, isPrevious }) {
 
 function Result({ result, isPrevious }) {
   const [tab, setTab] = useState('transcript')
+  const tabKeys = useTablistKeys(['transcript', 'mistakes'], tab, setTab, (id) => `speaking-tab-${id}`)
   // Save progress lives here so it survives switching tabs. key -> 'saving' | 'saved' | 'error'
   const [saves, setSaves] = useState({})
   const setStatus = (key, status) => setSaves((s) => ({ ...s, [key]: status }))
@@ -169,12 +171,13 @@ function Result({ result, isPrevious }) {
     <>
       <Summary result={result} isPrevious={isPrevious} />
       <Card className="overflow-hidden">
-        <div role="tablist" aria-label="Feedback views" className="flex flex-wrap border-b border-slate-800 px-5">
+        <div role="tablist" aria-label="Feedback views" onKeyDown={tabKeys.onKeyDown} className="flex flex-wrap border-b border-slate-800 px-5">
           <button
             type="button"
             role="tab"
             id="speaking-tab-transcript"
             aria-selected={tab === 'transcript'}
+            tabIndex={tabKeys.tabIndexFor('transcript')}
             aria-controls="speaking-panel"
             onClick={() => setTab('transcript')}
             className={tabClass(tab === 'transcript')}
@@ -186,6 +189,7 @@ function Result({ result, isPrevious }) {
             role="tab"
             id="speaking-tab-mistakes"
             aria-selected={tab === 'mistakes'}
+            tabIndex={tabKeys.tabIndexFor('mistakes')}
             aria-controls="speaking-panel"
             onClick={() => setTab('mistakes')}
             className={tabClass(tab === 'mistakes')}

@@ -111,7 +111,7 @@ export default function MarkedTranscript({ transcript, marks, saves, onSave }) {
               aria-pressed={on}
               onClick={() => setSelected(s.index)}
               className={cn(
-                'group inline rounded border-0 bg-transparent px-px py-0 font-[inherit] text-inherit hover:bg-indigo-500/[.16]',
+                'group inline rounded border-0 bg-transparent px-px py-0 font-[inherit] text-inherit hover:bg-indigo-500/[.16] focus-visible:outline-white',
                 on && 'bg-indigo-500/[.16] outline outline-2 outline-offset-1 outline-indigo-400',
                 MARK_STYLE[s.mark.kind],
               )}

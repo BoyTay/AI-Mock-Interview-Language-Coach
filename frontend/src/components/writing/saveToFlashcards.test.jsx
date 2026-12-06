@@ -149,3 +149,16 @@ test('saved state survives switching tabs', async () => {
 
   expect(panel().getByRole('button', { name: 'Saved to Flashcards' })).toBeInTheDocument()
 })
+
+test('ArrowRight on Corrections selects and focuses Vocabulary', async () => {
+  const user = userEvent.setup()
+  render(<FeedbackTabs segments={[]} vocab={vocab} submissionId={42} />)
+  const corrections = screen.getByRole('tab', { name: /Interactive Error Correction/ })
+  const vocabulary = screen.getByRole('tab', { name: /Vocabulary Upgrader/ })
+  expect(vocabulary).toHaveAttribute('tabindex', '-1')
+  await user.click(corrections)
+  await user.keyboard('{ArrowRight}')
+  expect(vocabulary).toHaveAttribute('aria-selected', 'true')
+  expect(vocabulary).toHaveFocus()
+  expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tab-vocab')
+})

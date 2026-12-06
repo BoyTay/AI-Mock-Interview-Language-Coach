@@ -88,10 +88,10 @@ export default function AnswerDock({
             disabled={sending}
             onChange={(e) => setText(e.target.value)}
             placeholder="Explain your approach in your own words…"
-            className="min-h-[84px] w-full resize-y rounded-[10px] border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm leading-normal text-slate-200 outline-none placeholder:text-slate-400 focus:border-indigo-500 disabled:opacity-60"
+            className="min-h-[84px] w-full resize-y rounded-[10px] border border-slate-500 bg-slate-950 px-3.5 py-3 text-sm leading-normal text-slate-200 placeholder:text-slate-400 focus:border-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:opacity-60"
           />
           {codeOn && (
-            <div className="overflow-hidden rounded-[10px] border border-slate-700">
+            <div className="overflow-hidden rounded-[10px] border border-slate-500">
               <div className="flex items-center justify-between border-b border-slate-700 bg-slate-900 px-3 py-2">
                 <Chip className="h-[22px]">{language}</Chip>
                 <span className="font-mono text-[11px] text-slate-400">monospace</span>
@@ -106,7 +106,7 @@ export default function AnswerDock({
                 spellCheck={false}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="Write your code or pseudocode here"
-                className="min-h-[120px] w-full resize-y border-0 bg-slate-950 px-3.5 py-3 font-mono text-[13px] leading-relaxed text-indigo-200 outline-none placeholder:text-slate-400 disabled:opacity-60"
+                className="min-h-[120px] w-full resize-y border-0 bg-slate-950 px-3.5 py-3 font-mono text-[13px] leading-relaxed text-indigo-200 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400 disabled:opacity-60"
               />
             </div>
           )}
@@ -117,7 +117,7 @@ export default function AnswerDock({
               onClick={() => setCodeOn((v) => !v)}
               className={cn(
                 'flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium hover:bg-slate-800',
-                codeOn ? 'border-indigo-600 bg-indigo-600/[.18] text-indigo-200' : 'border-slate-700 text-slate-300',
+                codeOn ? 'border-indigo-500 bg-indigo-600/[.18] text-indigo-200' : 'border-slate-500 text-slate-300',
               )}
             >
               <Code className="size-4" aria-hidden="true" />

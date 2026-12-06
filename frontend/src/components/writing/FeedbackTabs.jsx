@@ -5,6 +5,7 @@ import Card from '@/components/common/Card'
 import { cn } from '@/lib/utils'
 import ErrorCorrection from './ErrorCorrection'
 import VocabularyUpgrader from './VocabularyUpgrader'
+import useTablistKeys from '@/hooks/useTablistKeys'
 
 const tabClass = (on) =>
   cn(
@@ -15,6 +16,7 @@ const tabClass = (on) =>
 // submissionId: the writing submission these cards come from; sent as the card's source when known.
 export default function FeedbackTabs({ segments, unplaced = [], vocab, submissionId }) {
   const [tab, setTab] = useState('errors')
+  const tabKeys = useTablistKeys(['errors', 'vocab'], tab, setTab, (id) => `tab-${id}`)
   // Save progress lives here so it survives switching tabs. key -> 'saving' | 'saved' | 'error'
   const [saves, setSaves] = useState({})
   const setStatus = (key, status) => setSaves((s) => ({ ...s, [key]: status }))
@@ -34,12 +36,13 @@ export default function FeedbackTabs({ segments, unplaced = [], vocab, submissio
 
   return (
     <Card className="overflow-hidden">
-      <div role="tablist" aria-label="Feedback views" className="flex flex-wrap border-b border-slate-800 px-5">
+      <div role="tablist" aria-label="Feedback views" onKeyDown={tabKeys.onKeyDown} className="flex flex-wrap border-b border-slate-800 px-5">
         <button
           type="button"
           role="tab"
           id="tab-errors"
           aria-selected={tab === 'errors'}
+          tabIndex={tabKeys.tabIndexFor('errors')}
           aria-controls="panel-feedback"
           onClick={() => setTab('errors')}
           className={tabClass(tab === 'errors')}
@@ -54,6 +57,7 @@ export default function FeedbackTabs({ segments, unplaced = [], vocab, submissio
           role="tab"
           id="tab-vocab"
           aria-selected={tab === 'vocab'}
+          tabIndex={tabKeys.tabIndexFor('vocab')}
           aria-controls="panel-feedback"
           onClick={() => setTab('vocab')}
           className={tabClass(tab === 'vocab')}

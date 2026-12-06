@@ -47,7 +47,7 @@ export default function RatingButtons({ disabled, intervals, repeat, sending, er
           {error}
         </p>
       )}
-      <span className="text-center font-mono text-xs text-slate-500">Space to flip · 1–4 to rate</span>
+      <span className="text-center font-mono text-xs text-slate-400">Space to flip · 1–4 to rate</span>
     </div>
   )
 }

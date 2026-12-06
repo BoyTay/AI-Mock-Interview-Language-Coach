@@ -95,13 +95,16 @@ Playwright chạy luồng chính trên trình duyệt Chromium thật, với Gem
 - **Phỏng vấn:** tải CV (qua API) → tạo buổi 4 câu → trả lời bằng chữ → trả lời bằng giọng nói (micro giả phát `e2e/fixtures/answer.wav`) → xem báo cáo → thêm thẻ → ôn thẻ → Dashboard.
 - **Writing:** nộp bài Daily Standup → xem lỗi đã sửa → lưu thẻ.
 - **Lỗi AI:** AI quá tải hiện thông báo tiếng Việt, nút đếm ngược rồi mở lại.
+- **Accessibility (`a11y`):** mọi màn hình ở 360, 768 và 1440 px được axe-core kiểm theo WCAG 2.1 AA, kèm ba kiểm tra riêng: không cuộn ngang, viền ô nhập đạt 3:1, và không còn chuyển động khi bật `prefers-reduced-motion`. Spec cũng giữ các trạng thái đang tải, lỗi, hộp thoại và tab trên màn hình để kiểm.
+- **Bàn phím (`keyboard`):** link “Skip to main content”, đi hết sidebar bằng Tab, nộp bài Writing và ôn thẻ chỉ bằng bàn phím, hộp thoại giữ focus bên trong và trả focus khi đóng. Mỗi điểm dừng phải có viền focus nhìn thấy được.
 
 Bộ chạy thử dùng stack riêng (`docker-compose.e2e.yml`): container `devcoach_e2e_*`, frontend cổng 5174, backend cổng 8001, volume riêng, không cần `.env`. Có thể chạy song song với stack phát triển mà không đụng dữ liệu của nó.
 
 ```bash
 bash e2e/stack.sh up                  # build, khởi động, migrate, nạp 80 câu hỏi
 cd e2e && npm ci && npx playwright install chromium
-npm test                              # chạy 3 spec
+npm test                              # chạy 5 spec
+npx playwright test a11y -g 360       # chỉ kiểm accessibility ở một độ rộng
 bash ../e2e/stack.sh down             # xoá container và volume của stack thử
 ```
 

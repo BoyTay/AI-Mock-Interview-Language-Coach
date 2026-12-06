@@ -65,7 +65,7 @@ export default function ErrorCorrection({ segments, unplaced = [], saves = {}, o
               aria-pressed={s.id === current.id}
               onClick={() => setSelectedId(s.id)}
               className={cn(
-                'mx-px inline rounded-[5px] bg-rose-500/20 px-[5px] py-0.5 text-inherit hover:bg-rose-500/[.32]',
+                'mx-px inline rounded-[5px] bg-rose-500/20 px-[5px] py-0.5 text-inherit hover:bg-rose-500/[.32] focus-visible:outline-white',
                 s.id === current.id && 'outline outline-2 outline-offset-1 outline-indigo-400',
               )}
             >
@@ -88,7 +88,7 @@ export default function ErrorCorrection({ segments, unplaced = [], saves = {}, o
                   aria-pressed={m.id === current.id}
                   onClick={() => setSelectedId(m.id)}
                   className={cn(
-                    'rounded-[5px] bg-rose-500/20 px-2 py-1 text-left text-sm text-slate-200 hover:bg-rose-500/[.32]',
+                    'rounded-[5px] bg-rose-500/20 px-2 py-1 text-left text-sm text-slate-200 hover:bg-rose-500/[.32] focus-visible:outline-white',
                     m.id === current.id && 'outline outline-2 outline-offset-1 outline-indigo-400',
                   )}
                 >

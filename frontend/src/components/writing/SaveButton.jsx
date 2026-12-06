@@ -16,7 +16,7 @@ export default function SaveButton({ status = 'idle', onClick, labels = LABEL })
           'inline-flex h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3.5 text-[13px] font-semibold',
           status === 'saved'
             ? 'cursor-default border-emerald-500/40 bg-emerald-500/[.12] text-emerald-400'
-            : 'border-indigo-600 bg-indigo-600/[.14] text-indigo-200 hover:bg-indigo-600/[.28] disabled:cursor-wait disabled:opacity-60',
+            : 'border-indigo-500 bg-indigo-600/[.14] text-indigo-200 hover:bg-indigo-600/[.28] disabled:cursor-wait disabled:opacity-60',
         )}
       >
         {labels[status]}

@@ -97,3 +97,22 @@
     opacity: 0.3;
   }
 }
+
+/* Keyboard focus is always visible: indigo-400 on the dark background is well over 3:1.
+   Components that draw their own ring use focus-visible:outline-none with a ring instead. */
+:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+/* Backstop for prefers-reduced-motion: anything a component forgot to guard ends at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

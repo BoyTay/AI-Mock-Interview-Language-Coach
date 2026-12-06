@@ -11,10 +11,11 @@ import uvicorn
 
 from app.core.ai_errors import AiBusy
 from app.core.config import Settings
-from app.schemas.english import SubmissionType
+from app.schemas.english import SpeakingEvaluation, SubmissionType
 from app.schemas.interview import InterviewEvaluation, ReportSynthesis, VoiceEvaluation
 from app.services.english_coach import Audio, EnglishCoach, GeminiLlm
 from app.services.gemini_gateway import QuotaMemory, build_gateway
+from app.services.speaking_coach import SpeakingCoach
 
 FIXED_TRANSCRIPT = "An index lets the database find rows without scanning the whole table."
 ESSAY = "Yesterday I fix the login bug. Today I write tests for it and more, then I review a pull request."
@@ -118,3 +119,13 @@ def test_unknown_schema_is_a_400(base_url):
 
     assert response.status_code == 400
     assert "foo" in response.json()["error"]["message"]
+
+
+def test_speaking_reply_passes_the_coach(gateway):
+    llm = GeminiLlm(gateway, "m", operation="speaking_eval", schema=SpeakingEvaluation)
+
+    graded = SpeakingCoach(llm).evaluate(Audio(b"x", "audio/webm"), "Describe a bug you fixed.")
+
+    assert graded.evaluation.transcript == FIXED_TRANSCRIPT
+    assert graded.overall_band == 6.5
+    assert [u.used for u in graded.evaluation.vocabulary_upgrades] == ["find"]
