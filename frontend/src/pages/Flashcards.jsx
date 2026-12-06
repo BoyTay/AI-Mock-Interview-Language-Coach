@@ -58,7 +58,7 @@ export default function Flashcards() {
   if (s.status === 'loading') {
     body = (
       <div className="flex items-center gap-2.5 text-sm text-slate-400">
-        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
         Loading your cards…
       </div>
     )

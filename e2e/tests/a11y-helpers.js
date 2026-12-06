@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect } from '@playwright/test'
 
+// Page checks are soft: one run reports every problem on a page, not just the first.
+
 export const WIDTHS = [360, 768, 1440]
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
@@ -8,7 +10,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 export async function checkAxe(page, label) {
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze()
   const lines = violations.flatMap((v) => v.nodes.map((n) => `${label}: ${v.id} (${v.impact}) — ${n.target.join(' ')}`))
-  expect(lines, lines.join('\n')).toEqual([])
+  expect.soft(lines, lines.join('\n')).toEqual([])
 }
 
 export async function checkNoSideScroll(page, label) {
@@ -16,7 +18,7 @@ export async function checkNoSideScroll(page, label) {
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
   }))
-  expect(scrollWidth, `${label}: page is ${scrollWidth}px wide in a ${innerWidth}px window`).toBeLessThanOrEqual(innerWidth)
+  expect.soft(scrollWidth, `${label}: page is ${scrollWidth}px wide in a ${innerWidth}px window`).toBeLessThanOrEqual(innerWidth)
 }
 
 // WCAG 1.4.11: a control's border needs 3:1 against what is behind it. axe does not check this.
@@ -64,7 +66,7 @@ export async function checkFieldBorders(page, label) {
     return out
   })
   const lines = failures.map((f) => `${label}: ${f}`)
-  expect(lines, lines.join('\n')).toEqual([])
+  expect.soft(lines, lines.join('\n')).toEqual([])
 }
 
 // Under reduced motion nothing may keep moving: no endless animation, nothing longer than a blink.
@@ -75,10 +77,10 @@ export async function checkNoRunningMotion(page, label) {
       .filter((a) => a.playState === 'running')
       .map((a) => ({ timing: a.effect?.getTiming(), target: a.effect?.target }))
       .filter(({ timing }) => timing && (timing.iterations === Infinity || Number(timing.duration) > 1))
-      .map(({ target }) => (target ? `${target.tagName.toLowerCase()}.${String(target.className).slice(0, 60)}` : 'unknown')),
+      .map(({ target }) => (target ? `${target.tagName.toLowerCase()}.${String(target.getAttribute("class")).slice(0, 60)}` : 'unknown')),
   )
   const lines = moving.map((m) => `${label}: still animating ${m}`)
-  expect(lines, lines.join('\n')).toEqual([])
+  expect.soft(lines, lines.join('\n')).toEqual([])
 }
 
 // Keeps matching requests pending until release(), so a loading state stays on screen without sleeping.

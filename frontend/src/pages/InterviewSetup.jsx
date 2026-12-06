@@ -18,7 +18,7 @@ import { createSession, saveSession } from '@/utils/interviewSession'
 import useDialogFocus from '@/hooks/useDialogFocus'
 
 const fieldClass =
-  'w-full rounded-[10px] border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm leading-normal text-slate-200 outline-none placeholder:text-slate-400 focus:border-indigo-500'
+  'w-full rounded-[10px] border border-slate-500 bg-slate-950 px-3.5 py-3 text-sm leading-normal text-slate-200 placeholder:text-slate-400 focus:border-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400'
 
 function Choice({ checked, onSelect, children }) {
   return (
@@ -30,8 +30,8 @@ function Choice({ checked, onSelect, children }) {
       className={cn(
         'flex h-10 min-w-[64px] items-center justify-center rounded-lg border px-4 text-sm font-medium',
         checked
-          ? 'border-indigo-600 bg-indigo-600/[.18] text-indigo-200'
-          : 'border-slate-700 text-slate-300 hover:border-slate-600 hover:bg-slate-800',
+          ? 'border-indigo-500 bg-indigo-600/[.18] text-indigo-200'
+          : 'border-slate-500 text-slate-300 hover:border-slate-400 hover:bg-slate-800',
       )}
     >
       {children}

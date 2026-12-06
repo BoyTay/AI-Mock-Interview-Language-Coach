@@ -74,7 +74,7 @@ export default function EditorPanel({
           {prompt ? (
             <Countdown key={promptState.round} minutes={prompt.suggested_minutes} />
           ) : (
-            <span className="font-mono text-xl font-semibold text-slate-500">--:--</span>
+            <span className="font-mono text-xl font-semibold text-slate-400">--:--</span>
           )}
         </div>
       </Card>
@@ -133,7 +133,7 @@ export default function EditorPanel({
           spellCheck={false}
           value={essay}
           onChange={(e) => onEssayChange(e.target.value)}
-          className="block min-h-[400px] w-full resize-y border-0 bg-slate-950 px-7 py-6 text-base leading-[1.85] text-slate-200 outline-none"
+          className="block min-h-[400px] w-full resize-y border-0 bg-slate-950 px-7 py-6 text-base leading-[1.85] text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400"
         />
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-slate-800 bg-[#0b1224] px-[18px] py-3.5">
           <div className="flex items-baseline gap-2">
@@ -153,7 +153,7 @@ export default function EditorPanel({
               Draft saved
             </span>
           ) : (
-            essay && <span className="text-xs text-slate-500">Saving draft...</span>
+            essay && <span className="text-xs text-slate-400">Saving draft...</span>
           )}
           <div className="flex-1" />
           <button
@@ -163,7 +163,7 @@ export default function EditorPanel({
             className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-indigo-600"
           >
             {evaluating ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
             ) : (
               <Sparkles className="size-4" aria-hidden="true" />
             )}
