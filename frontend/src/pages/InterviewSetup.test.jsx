@@ -167,6 +167,26 @@ test('while starting it shows the preparing steps and can be cancelled', async (
   expect(role()).toHaveValue('Java Backend Developer')
 })
 
+test('Escape in the preparing dialog cancels the start and returns focus to Start session', async () => {
+  startInterview.mockImplementation(
+    (_, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })))
+      }),
+  )
+  const user = renderSetup()
+  await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
+
+  await user.click(start())
+  const dialog = screen.getByRole('dialog', { name: 'Preparing your session' })
+  expect(dialog).toContainElement(document.activeElement)
+  await user.keyboard('{Escape}')
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(start()).toHaveFocus()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
 test('a failed start explains why, keeps the settings and offers to try again', async () => {
   startInterview.mockRejectedValueOnce(
     Object.assign(new Error('x'), { response: { status: 503, data: { error: { code: 'AI_UNAVAILABLE' } }, headers: {} } }),

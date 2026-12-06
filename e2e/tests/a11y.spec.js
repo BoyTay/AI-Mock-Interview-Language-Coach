@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+
+// End Session is an alertdialog; Preparing is a dialog.
+const DIALOG = '[role="dialog"], [role="alertdialog"]'
 import {
   WIDTHS,
   checkAxe,
@@ -84,7 +87,7 @@ test.describe('interactive states at 1440', () => {
     await page.getByRole('button', { name: 'Send answer' }).click()
     await expect(page.getByText('Question 2 of 4')).toBeVisible()
     await page.getByRole('button', { name: 'End Session' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator(DIALOG)).toBeVisible()
     await checkAxe(page, 'end session dialog')
   })
 
@@ -144,7 +147,7 @@ test.describe('held states at 1440', () => {
     await page.goto('/interview')
     await page.getByLabel('Target role').fill('Java Backend Developer')
     await page.getByRole('button', { name: 'Start session' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator(DIALOG)).toBeVisible()
     await checkAxe(page, 'preparing dialog')
     await release()
   })
@@ -216,7 +219,7 @@ test.describe('dialogs fit at 360', () => {
   test.use({ viewport: { width: 360, height: 760 } })
 
   async function expectInside(page) {
-    const box = await page.getByRole('dialog').boundingBox()
+    const box = await page.locator(DIALOG).boundingBox()
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(360)
   }
@@ -226,7 +229,7 @@ test.describe('dialogs fit at 360', () => {
     await page.goto('/interview')
     await page.getByLabel('Target role').fill('Java Backend Developer')
     await page.getByRole('button', { name: 'Start session' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator(DIALOG)).toBeVisible()
     await expectInside(page)
     await release()
   })
@@ -234,7 +237,7 @@ test.describe('dialogs fit at 360', () => {
   test('end session dialog fits', async ({ page }) => {
     await startLiveRoom(page)
     await page.getByRole('button', { name: 'End Session' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator(DIALOG)).toBeVisible()
     await expectInside(page)
   })
 })
@@ -263,7 +266,7 @@ test.describe('reduced motion', () => {
     await page.goto('/interview')
     await page.getByLabel('Target role').fill('Java Backend Developer')
     await page.getByRole('button', { name: 'Start session' }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator(DIALOG)).toBeVisible()
     await checkNoRunningMotion(page, 'preparing dialog')
     await release()
   })

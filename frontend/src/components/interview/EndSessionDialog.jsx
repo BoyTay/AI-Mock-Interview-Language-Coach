@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useRef } from 'react'
+import useDialogFocus from '@/hooks/useDialogFocus'
 
 const ghost =
   'inline-flex h-10 items-center justify-center rounded-lg border border-slate-700 px-4 text-[13px] font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800 disabled:opacity-50'
@@ -7,17 +8,15 @@ const danger =
   'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 text-[13px] font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60'
 
 export default function EndSessionDialog({ answeredAny, busy, error, retryIn = 0, onConfirm, onCancel }) {
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !busy) onCancel()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [busy, onCancel])
+  const dialogRef = useRef(null)
+  // Escape cancels, except while the finish request runs.
+  useDialogFocus(dialogRef, { onEscape: onCancel, canEscape: !busy })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="alertdialog"
         aria-modal="true"
         aria-label="End this session?"

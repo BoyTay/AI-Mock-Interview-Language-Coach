@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+
+// End Session is an alertdialog; Preparing is a dialog.
+const DIALOG = '[role="dialog"], [role="alertdialog"]'
 import { expectVisibleFocus, holdRequest } from './a11y-helpers.js'
 import { ESSAY, seedDueCard } from './helpers.js'
 
@@ -100,14 +103,14 @@ test.describe('flows at 1440px', () => {
     const endSession = page.getByRole('button', { name: 'End Session' })
     await tabTo(page, endSession)
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog')).toBeVisible()
-    expect(await focusInside(page, '[role="dialog"]')).toBe(true)
+    await expect(page.locator(DIALOG)).toBeVisible()
+    expect(await focusInside(page, DIALOG)).toBe(true)
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.press('Tab')
-      expect(await focusInside(page, '[role="dialog"]')).toBe(true)
+      expect(await focusInside(page, DIALOG)).toBe(true)
     }
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator(DIALOG)).toHaveCount(0)
     expect(await endSession.evaluate((el) => el === document.activeElement)).toBe(true)
   })
 
@@ -118,9 +121,9 @@ test.describe('flows at 1440px', () => {
     const start = page.getByRole('button', { name: 'Start session' })
     await tabTo(page, start)
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator(DIALOG)).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator(DIALOG)).toHaveCount(0)
     await expect(page).toHaveURL(/\/interview$/)
     expect(await start.evaluate((el) => el === document.activeElement)).toBe(true)
     await release()

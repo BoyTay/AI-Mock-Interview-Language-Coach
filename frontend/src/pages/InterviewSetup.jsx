@@ -15,6 +15,7 @@ import {
   questionTotalLabel,
 } from '@/utils/interview'
 import { createSession, saveSession } from '@/utils/interviewSession'
+import useDialogFocus from '@/hooks/useDialogFocus'
 
 const fieldClass =
   'w-full rounded-[10px] border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm leading-normal text-slate-200 outline-none placeholder:text-slate-400 focus:border-indigo-500'
@@ -39,9 +40,14 @@ function Choice({ checked, onSelect, children }) {
 }
 
 function PreparingDialog({ count, onCancel }) {
+  const dialogRef = useRef(null)
+  // Its only action is Cancel, so Escape cancels too.
+  useDialogFocus(dialogRef, { onEscape: onCancel })
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Preparing your session"
