@@ -45,7 +45,8 @@ export default function RecentSessions({ rows }) {
         <h2 className="text-base font-semibold text-slate-50">Recent Practice Sessions</h2>
         <span className="text-[13px] text-slate-400">Your last six sessions across both modes</span>
       </div>
-      <div className="overflow-x-auto">
+      {/* relative: the sr-only notes inside are absolutely positioned and would otherwise widen the page. */}
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
             <tr>

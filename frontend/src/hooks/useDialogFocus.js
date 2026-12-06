@@ -12,16 +12,20 @@ const FOCUSABLE = [
 /**
  * Modal focus handling: on open, focus moves into the dialog; Tab and Shift+Tab stay inside; Escape calls
  * `onEscape` when `canEscape`; on close, focus goes back to whatever had it before, if that is still on the page.
+ * The opener is read during the first render, before the DOM changes: by the time effects run, an autoFocus
+ * button inside the dialog has taken focus, and a browser may have moved focus off an opener that became disabled.
  * The dialog element needs tabIndex={-1} so it can hold focus when none of its controls is enabled.
  */
 export default function useDialogFocus(dialogRef, { onEscape, canEscape = true } = {}) {
   const latest = useRef({ onEscape, canEscape })
   latest.current = { onEscape, canEscape }
+  const openerRef = useRef(undefined)
+  if (openerRef.current === undefined) openerRef.current = typeof document === 'undefined' ? null : document.activeElement
 
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return undefined
-    const opener = document.activeElement
+    const opener = openerRef.current
     const focusables = () => [...dialog.querySelectorAll(FOCUSABLE)]
 
     if (!dialog.contains(document.activeElement)) (focusables()[0] ?? dialog).focus()

@@ -5,6 +5,7 @@ export default function ProgressSegments({ total, answered, label }) {
     <div
       className="grid gap-1"
       style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+      role="img"
       aria-label={label}
     >
       {Array.from({ length: total }, (_, i) => (

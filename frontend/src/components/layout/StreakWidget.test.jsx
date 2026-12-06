@@ -21,3 +21,8 @@ test('collapsed still names the streak for screen readers', () => {
   render(<StreakWidget days={14} week={week} collapsed />)
   expect(screen.getByRole('img', { name: '14 Day Streak' })).toBeInTheDocument()
 })
+
+test('the week of bars is a named image', () => {
+  render(<StreakWidget days={14} week={week} />)
+  expect(screen.getByRole('img', { name: 'Last 7 days of practice' })).toBeInTheDocument()
+})

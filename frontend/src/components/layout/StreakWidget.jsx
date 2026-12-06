@@ -36,7 +36,7 @@ export default function StreakWidget({ days, week, collapsed, inline = false }) 
           <span className="text-xs text-slate-400">Practice today to extend it</span>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1" aria-label="Last 7 days of practice">
+      <div className="grid grid-cols-7 gap-1" role="img" aria-label="Last 7 days of practice">
         {bars.map((done, i) => (
           <div
             key={i}

@@ -101,7 +101,7 @@ beforeEach(() => {
 })
 
 test('shows the role, the question counter, the progress and the question', () => {
-  const { container } = render(
+  render(
     <MemoryRouter initialEntries={['/interview/7']}>
       <Routes>
         <Route path="/interview/:sessionId" element={<InterviewRoom />} />
@@ -111,7 +111,7 @@ test('shows the role, the question counter, the progress and the question', () =
 
   expect(screen.getByText('Java Backend Developer')).toBeInTheDocument()
   expect(screen.getByText('Question 1 of 6')).toBeInTheDocument()
-  const bars = container.querySelector('[aria-label="Progress: 0 answered, question 1 in progress"]')
+  const bars = screen.getByRole('img', { name: 'Progress: 0 answered, question 1 in progress' })
   expect(bars.children).toHaveLength(6)
   expect(screen.getByRole('heading', { level: 2, name: 'What is an index?' })).toBeInTheDocument()
   expect(screen.getByText('SQL', { selector: 'span.font-mono' })).toBeInTheDocument()

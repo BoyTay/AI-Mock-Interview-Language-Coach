@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import useDialogFocus from './useDialogFocus'
 
-function Dialog({ onEscape = () => {}, canEscape = true, disabled = false }) {
+function Dialog({ onEscape = () => {}, canEscape = true, disabled = false, autoFocusLast = false }) {
   const ref = useRef(null)
   useDialogFocus(ref, { onEscape, canEscape })
   return (
@@ -11,7 +11,7 @@ function Dialog({ onEscape = () => {}, canEscape = true, disabled = false }) {
       <button type="button" disabled={disabled}>
         First
       </button>
-      <button type="button" disabled={disabled}>
+      <button type="button" disabled={disabled} autoFocus={autoFocusLast}>
         Last
       </button>
     </div>
@@ -88,4 +88,14 @@ test('restores nothing when the opener is gone', () => {
   opener.remove()
   expect(() => unmount()).not.toThrow()
   expect(document.activeElement).not.toBe(opener)
+})
+
+test('returns focus to the opener even when a dialog button autofocuses', async () => {
+  const user = userEvent.setup()
+  render(<Harness autoFocusLast />)
+  const opener = screen.getByRole('button', { name: 'Open' })
+  await user.click(opener)
+  expect(screen.getByRole('button', { name: 'Last' })).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(opener).toHaveFocus()
 })
