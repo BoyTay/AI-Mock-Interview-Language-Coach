@@ -61,6 +61,40 @@ test('a profile without a CV shows a notice with a link to upload one', async ()
   expect(screen.getByText('Profile page')).toBeInTheDocument()
 })
 
+const summaryValue = (term) => summary().getByText(term).closest('div').querySelector('dd')
+const PROFILE_NOTICE = "Couldn't load your saved profile. You can still type a role and start."
+
+test('shows loading in the summary while the profile loads', () => {
+  fetchProfile.mockReturnValue(new Promise(() => {}))
+  renderSetup()
+  expect(summaryValue('Role')).toHaveTextContent('Loading…')
+  expect(summaryValue('CV')).toHaveTextContent('Loading…')
+})
+
+test('shows a notice when the profile cannot load', async () => {
+  fetchProfile.mockRejectedValue(new Error('offline'))
+  const user = renderSetup()
+
+  expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_NOTICE)
+  expect(summaryValue('Role')).toHaveTextContent('Not set')
+  expect(summaryValue('CV')).toHaveTextContent('Unknown')
+  await user.type(role(), 'Go Developer')
+  expect(start()).toBeEnabled()
+})
+
+test('a late profile failure keeps the typed role', async () => {
+  let fail
+  fetchProfile.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)))
+  const user = renderSetup()
+
+  await user.type(role(), 'Go Developer')
+  expect(summaryValue('Role')).toHaveTextContent('Go Developer')
+  fail(new Error('offline'))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(PROFILE_NOTICE)
+  expect(role()).toHaveValue('Go Developer')
+})
+
 test('a profile with a CV shows no notice', async () => {
   renderSetup()
 

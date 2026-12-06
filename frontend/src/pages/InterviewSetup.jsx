@@ -77,6 +77,7 @@ function PreparingDialog({ count, onCancel }) {
 export default function InterviewSetup() {
   const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
+  const [profileStatus, setProfileStatus] = useState('loading') // loading | ready | error
   const [role, setRole] = useState('')
   const roleTouched = useRef(false)
   const [jd, setJd] = useState('')
@@ -93,9 +94,13 @@ export default function InterviewSetup() {
       .then((data) => {
         if (!active) return
         setProfile(data)
+        setProfileStatus('ready')
         if (!roleTouched.current) setRole(data.target_role ?? '')
       })
-      .catch(() => {})
+      // The profile only prefills the form, so a failure never blocks starting: say so and carry on.
+      .catch(() => {
+        if (active) setProfileStatus('error')
+      })
     return () => {
       active = false
     }
@@ -134,8 +139,8 @@ export default function InterviewSetup() {
 
   const summaryRows = [
     ['Type', 'Tech Interview'],
-    ['Role', roleTrimmed || 'Not set'],
-    ['CV', profile ? (profile.has_cv ? 'On file' : 'Not uploaded') : '…'],
+    ['Role', roleTrimmed || (profileStatus === 'loading' ? 'Loading…' : 'Not set')],
+    ['CV', { loading: 'Loading…', error: 'Unknown' }[profileStatus] ?? (profile.has_cv ? 'On file' : 'Not uploaded')],
     ['Job description', jd.trim() ? `${jd.length} characters` : 'Not added'],
     ['Questions', String(count)],
     ['Difficulty', difficulty.label],
@@ -150,6 +155,16 @@ export default function InterviewSetup() {
           Choose what to practise. Paste the job description and the questions will follow it.
         </p>
       </div>
+
+      {profileStatus === 'error' && (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/[.08] px-4 py-3 text-[13px] text-amber-200"
+        >
+          <AlertTriangle className="size-4 flex-none text-amber-400" aria-hidden="true" />
+          <span className="min-w-0 flex-1">Couldn&apos;t load your saved profile. You can still type a role and start.</span>
+        </div>
+      )}
 
       {profile && !profile.has_cv && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/[.08] px-4 py-3 text-[13px] text-amber-200">

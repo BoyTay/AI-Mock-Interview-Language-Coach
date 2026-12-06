@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
+import { fetchDashboardStats } from '@/api/dashboard'
 import { routes } from '@/routes'
 import { setViewportWidth } from '@/test/viewport'
 
@@ -105,4 +106,15 @@ test('skip link is the first focusable and targets main', async () => {
   const main = screen.getByRole('main')
   expect(main).toHaveAttribute('id', 'main')
   expect(main).toHaveFocus()
+})
+
+test('header shows the empty streak and stays usable when the stats fail', async () => {
+  fetchDashboardStats.mockRejectedValueOnce(new Error('offline'))
+  const user = userEvent.setup()
+  renderShell('/profile')
+  await act(async () => {})
+  expect(screen.getByText('– Day Streak')).toBeInTheDocument()
+  await user.click(toggle())
+  expect(sidebar()).toHaveAttribute('data-variant', 'rail')
+  expect(screen.getByRole('link', { name: 'Mistake Flashcards' })).toBeInTheDocument()
 })

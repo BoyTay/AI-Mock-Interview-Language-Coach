@@ -69,6 +69,12 @@ test('leaves the writing draft untouched', async () => {
   expect(localStorage.getItem('writing-draft:ielts')).toBe('my draft')
 })
 
+test('WritingReview shows loading', () => {
+  fetchWritingSubmission.mockReturnValue(new Promise(() => {}))
+  renderReview()
+  expect(screen.getByRole('status')).toHaveTextContent('Loading submission')
+})
+
 test('a missing submission says so and links back', async () => {
   fetchWritingSubmission.mockReset().mockRejectedValue({ response: { status: 404 } })
   renderReview()
