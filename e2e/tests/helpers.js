@@ -29,3 +29,43 @@ export async function waitForAiReply(page, articlesBefore) {
 export async function articleCount(page) {
   return page.getByRole('log', { name: 'Live transcript' }).locator('article').count()
 }
+
+async function postJson(request, path, data, expected) {
+  const response = await request.post(`${API}${path}`, { data })
+  expect(response.status(), `${path} → ${await response.text()}`).toBe(expected)
+  return response.json()
+}
+
+// A finished one-question interview made through the API, for pages that need a report.
+export async function seedFinishedInterview(request) {
+  const started = await postJson(request, '/interviews/start', { question_count: 1 }, 201)
+  await postJson(request, `/interviews/${started.session_id}/answer`, { answer: 'An index lets the database find rows quickly.' }, 200)
+  await postJson(request, `/interviews/${started.session_id}/finish`, null, 200)
+  return { sessionId: started.session_id }
+}
+
+export async function seedWritingSubmission(request) {
+  const graded = await postJson(
+    request,
+    '/english/writing/evaluate',
+    { task_type: 'TECH_STANDUP', prompt_topic: 'Daily standup', user_essay: ESSAY },
+    201,
+  )
+  return { submissionId: graded.id }
+}
+
+// A new card is due today, so the review screen always has one to show.
+export async function seedDueCard(request) {
+  const card = await postJson(
+    request,
+    '/flashcards',
+    {
+      source_type: 'GRAMMAR_ERROR',
+      front_content: `I fix the bug yesterday. (${Date.now().toString(36)})`,
+      back_content: 'I fixed the bug yesterday.',
+      explanation: 'Past simple for finished actions.',
+    },
+    201,
+  )
+  return { cardId: card.id }
+}
