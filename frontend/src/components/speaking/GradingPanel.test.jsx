@@ -317,4 +317,17 @@ describe('GradingPanel speech in another language', () => {
     render(<GradingPanel phase="result" result={RESULT} />)
     expect(screen.queryByText('Not in English')).not.toBeInTheDocument()
   })
+
+  test('ArrowRight on Transcript selects and focuses Mistakes', async () => {
+    const user = userEvent.setup()
+    render(<GradingPanel phase="result" result={RESULT} />)
+    const transcript = screen.getByRole('tab', { name: /Transcript/ })
+    const mistakes = screen.getByRole('tab', { name: /Mistakes/ })
+    expect(mistakes).toHaveAttribute('tabindex', '-1')
+    await user.click(transcript)
+    await user.keyboard('{ArrowRight}')
+    expect(mistakes).toHaveAttribute('aria-selected', 'true')
+    expect(mistakes).toHaveFocus()
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'speaking-tab-mistakes')
+  })
 })
