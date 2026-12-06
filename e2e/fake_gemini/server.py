@@ -110,6 +110,19 @@ def _voice() -> dict:
     }
 
 
+def _speaking() -> dict:
+    criterion = {"score": 6.5, "feedback": "Fake feedback for end-to-end tests."}
+    return {
+        "transcript": FIXED_TRANSCRIPT,
+        "summary": "Fake speaking summary for end-to-end tests.",
+        "criteria": {"fluency": criterion, "pronunciation": criterion, "vocabulary": criterion, "grammar": criterion},
+        "marks": [],
+        "grammar_corrections": [],
+        # "find" is in FIXED_TRANSCRIPT, so the upgrade points at a word the speaker really used.
+        "vocabulary_upgrades": [{"used": "find", "better": "locate", "explanation": "A more precise verb."}],
+    }
+
+
 def _report(text: str) -> dict:
     numbers = sorted({int(n) for n in re.findall(r"Question (\d+) \(", text)})
     return {
@@ -133,6 +146,8 @@ def _report(text: str) -> dict:
 def _reply_for(keys: set[str], text: str) -> dict | None:
     if "overall_band" in keys:
         return _writing(text)
+    if "marks" in keys:
+        return _speaking()
     if {"transcript", "technical_accuracy_score"} <= keys:
         return _voice()
     if "technical_accuracy_score" in keys:
