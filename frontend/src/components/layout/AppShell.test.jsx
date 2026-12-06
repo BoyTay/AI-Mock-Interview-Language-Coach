@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { routes } from '@/routes'
+import { setViewportWidth } from '@/test/viewport'
 
 function renderShell(path = '/') {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -55,4 +56,53 @@ test('the header has notifications and the account avatar', () => {
   renderShell()
   expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument()
   expect(screen.getByLabelText('Account: BoyTay')).toHaveTextContent('BT')
+})
+
+const queryToggle = () => screen.queryByRole('button', { name: 'Collapse or expand sidebar' })
+
+test('renders the top bar when narrow and hides the collapse toggle', () => {
+  setViewportWidth(360)
+  renderShell()
+  expect(sidebar()).toHaveAttribute('data-variant', 'top')
+  expect(queryToggle()).not.toBeInTheDocument()
+  expect(screen.queryByText('Mistake Flashcards')).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Mistake Flashcards' })).toBeInTheDocument()
+})
+
+test('renders the rail when medium whatever the toggle says', () => {
+  setViewportWidth(800)
+  renderShell()
+  expect(sidebar()).toHaveAttribute('data-variant', 'rail')
+  expect(queryToggle()).not.toBeInTheDocument()
+})
+
+test("keeps the user's collapse choice when returning to wide", async () => {
+  const user = userEvent.setup()
+  renderShell()
+  expect(sidebar()).toHaveAttribute('data-variant', 'full')
+
+  act(() => setViewportWidth(800))
+  expect(sidebar()).toHaveAttribute('data-variant', 'rail')
+  act(() => setViewportWidth(1440))
+  expect(sidebar()).toHaveAttribute('data-variant', 'full')
+
+  await user.click(toggle())
+  act(() => setViewportWidth(360))
+  expect(sidebar()).toHaveAttribute('data-variant', 'top')
+  act(() => setViewportWidth(1440))
+  expect(sidebar()).toHaveAttribute('data-variant', 'rail')
+  expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('skip link is the first focusable and targets main', async () => {
+  const user = userEvent.setup()
+  renderShell()
+  await user.tab()
+  const skip = screen.getByRole('link', { name: 'Skip to main content' })
+  expect(skip).toHaveFocus()
+  expect(skip).toHaveAttribute('href', '#main')
+  await user.keyboard('{Enter}')
+  const main = screen.getByRole('main')
+  expect(main).toHaveAttribute('id', 'main')
+  expect(main).toHaveFocus()
 })

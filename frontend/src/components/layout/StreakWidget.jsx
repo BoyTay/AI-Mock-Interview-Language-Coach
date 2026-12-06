@@ -4,13 +4,19 @@ import { cn } from '@/lib/utils'
 const EMPTY_WEEK = Array(7).fill(false)
 
 // days and week are null until the dashboard stats arrive: show a dash, not a "0 Day Streak" claim.
-export default function StreakWidget({ days, week, collapsed }) {
+// collapsed shows only the flame and the count; inline lays that out in a row, for the top bar.
+export default function StreakWidget({ days, week, collapsed, inline = false }) {
   const count = days ?? '–'
   const bars = week ?? EMPTY_WEEK
   if (collapsed) {
     return (
       <div
-        className="flex flex-col items-center gap-1 rounded-xl border border-slate-800 bg-slate-900 py-2.5"
+        className={cn(
+          'flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900',
+          inline ? 'flex-none px-2.5 py-1.5' : 'flex-col py-2.5',
+        )}
+        role="img"
+        aria-label={`${count} Day Streak`}
         title={`${count} Day Streak`}
       >
         <Flame className="size-[18px] text-amber-400" aria-hidden="true" />

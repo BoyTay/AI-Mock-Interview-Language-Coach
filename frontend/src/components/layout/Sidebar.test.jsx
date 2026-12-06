@@ -8,7 +8,7 @@ import Sidebar from './Sidebar'
 function renderSidebarAt(path) {
   render(
     <MemoryRouter initialEntries={[path]}>
-      <Sidebar collapsed={false} />
+      <Sidebar variant="full" />
     </MemoryRouter>,
   )
 }
@@ -51,7 +51,7 @@ test('streak comes from the dashboard stats', () => {
   const { container } = render(
     <MemoryRouter>
       <DashboardStatsContext.Provider value={{ status: 'ready', data: STATS, error: null, refetch: () => {} }}>
-        <Sidebar collapsed={false} />
+        <Sidebar variant="full" />
       </DashboardStatsContext.Provider>
     </MemoryRouter>,
   )
@@ -62,10 +62,30 @@ test('streak comes from the dashboard stats', () => {
 test('shows a placeholder before the stats arrive', () => {
   const { container } = render(
     <MemoryRouter>
-      <Sidebar collapsed={false} />
+      <Sidebar variant="full" />
     </MemoryRouter>,
   )
   expect(screen.getByText('– Day Streak')).toBeInTheDocument()
   expect(container.querySelectorAll('[data-filled="false"]')).toHaveLength(7)
   expect(container.querySelectorAll('[data-filled="true"]')).toHaveLength(0)
+})
+
+test('top variant links have names and mark the current page', () => {
+  render(
+    <MemoryRouter initialEntries={['/flashcards']}>
+      <Sidebar variant="top" />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('complementary')).toHaveAttribute('data-variant', 'top')
+  const nav = screen.getByRole('navigation', { name: 'Primary' })
+  const links = within(nav).getAllByRole('link')
+  expect(links.map((a) => a.getAttribute('aria-label'))).toEqual([
+    'Dashboard',
+    'Tech Mock Interview',
+    'English Writing & Speaking',
+    'Mistake Flashcards',
+    'CV & JD Profile',
+  ])
+  expect(within(nav).getByRole('link', { name: 'Mistake Flashcards' })).toHaveAttribute('aria-current', 'page')
+  expect(screen.queryByText('DevCoach AI')).not.toBeInTheDocument()
 })

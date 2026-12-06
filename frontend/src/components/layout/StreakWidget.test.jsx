@@ -16,3 +16,8 @@ test('collapsed shows only the number', () => {
   expect(screen.queryByText(/Day Streak/)).not.toBeInTheDocument()
   expect(screen.getByText('14')).toBeInTheDocument()
 })
+
+test('collapsed still names the streak for screen readers', () => {
+  render(<StreakWidget days={14} week={week} collapsed />)
+  expect(screen.getByRole('img', { name: '14 Day Streak' })).toBeInTheDocument()
+})
