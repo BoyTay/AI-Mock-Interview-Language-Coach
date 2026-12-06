@@ -5,9 +5,9 @@ import useTablistKeys from './useTablistKeys'
 
 const IDS = ['one', 'two', 'three']
 
-function Tabs() {
+function Tabs({ upDown = false }) {
   const [active, setActive] = useState('one')
-  const { onKeyDown, tabIndexFor } = useTablistKeys(IDS, active, setActive)
+  const { onKeyDown, tabIndexFor } = useTablistKeys(IDS, active, setActive, undefined, { upDown })
   return (
     <div role="tablist" aria-label="Test tabs" onKeyDown={onKeyDown}>
       {IDS.map((id) => (
@@ -72,4 +72,14 @@ test('other keys are left alone', async () => {
   await user.click(tab('one'))
   await user.keyboard('{ArrowDown}a')
   expect(tab('one')).toHaveAttribute('aria-selected', 'true')
+})
+
+test('ArrowDown and ArrowUp move too when upDown is on, as radio groups expect', async () => {
+  const user = userEvent.setup()
+  render(<Tabs upDown />)
+  await user.click(tab('one'))
+  await user.keyboard('{ArrowDown}')
+  expect(tab('two')).toHaveFocus()
+  await user.keyboard('{ArrowUp}{ArrowUp}')
+  expect(tab('three')).toHaveAttribute('aria-selected', 'true')
 })

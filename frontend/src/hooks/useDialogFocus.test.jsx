@@ -99,3 +99,58 @@ test('returns focus to the opener even when a dialog button autofocuses', async 
   await user.keyboard('{Escape}')
   expect(opener).toHaveFocus()
 })
+
+test('Shift+Tab from the dialog container stays inside', async () => {
+  const user = userEvent.setup()
+  const { rerender } = render(<Dialog disabled />)
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveFocus()
+  rerender(<Dialog disabled={false} />)
+  await user.tab({ shift: true })
+  expect(dialog).toContainElement(document.activeElement)
+  expect(document.activeElement).not.toBe(dialog)
+})
+
+// The opener stays disabled after the dialog closes, like Start session during a retry countdown.
+function FallbackHarness() {
+  const [open, setOpen] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const fallbackRef = useRef(null)
+  return (
+    <>
+      <button
+        type="button"
+        disabled={locked}
+        onClick={() => {
+          setOpen(true)
+          setLocked(true)
+        }}
+      >
+        Open
+      </button>
+      <p ref={fallbackRef} tabIndex={-1}>
+        Fallback
+      </p>
+      {open && <FallbackDialog fallbackRef={fallbackRef} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function FallbackDialog({ fallbackRef, onClose }) {
+  const ref = useRef(null)
+  useDialogFocus(ref, { onEscape: onClose, fallbackRef })
+  return (
+    <div ref={ref} role="dialog" aria-label="Test dialog" tabIndex={-1}>
+      <button type="button">Inside</button>
+    </div>
+  )
+}
+
+test('falls back when the opener cannot take focus on close', async () => {
+  const user = userEvent.setup()
+  render(<FallbackHarness />)
+  await user.click(screen.getByRole('button', { name: 'Open' }))
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByText('Fallback')).toHaveFocus()
+})

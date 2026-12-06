@@ -16,16 +16,20 @@ import {
 } from '@/utils/interview'
 import { createSession, saveSession } from '@/utils/interviewSession'
 import useDialogFocus from '@/hooks/useDialogFocus'
+import useTablistKeys from '@/hooks/useTablistKeys'
 
 const fieldClass =
   'w-full rounded-[10px] border border-slate-500 bg-slate-950 px-3.5 py-3 text-sm leading-normal text-slate-200 placeholder:text-slate-400 focus:border-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400'
 
-function Choice({ checked, onSelect, children }) {
+// One option of a radio group: only the checked option is a Tab stop; the group's arrow keys move between them.
+function Choice({ id, checked, onSelect, children }) {
   return (
     <button
       type="button"
       role="radio"
+      id={id}
       aria-checked={checked}
+      tabIndex={checked ? 0 : -1}
       onClick={onSelect}
       className={cn(
         'flex h-10 min-w-[64px] items-center justify-center rounded-lg border px-4 text-sm font-medium',
@@ -39,10 +43,11 @@ function Choice({ checked, onSelect, children }) {
   )
 }
 
-function PreparingDialog({ count, onCancel }) {
+function PreparingDialog({ count, onCancel, fallbackRef }) {
   const dialogRef = useRef(null)
-  // Its only action is Cancel, so Escape cancels too.
-  useDialogFocus(dialogRef, { onEscape: onCancel })
+  // Its only action is Cancel, so Escape cancels too. After a failed start, Start session may still be locked
+  // by the retry countdown, so focus goes to the error instead.
+  useDialogFocus(dialogRef, { onEscape: onCancel, fallbackRef })
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
       <div
@@ -87,6 +92,7 @@ export default function InterviewSetup() {
   const [error, setError] = useState(null)
   const countdown = useRetryCountdown()
   const controller = useRef(null)
+  const startErrorRef = useRef(null)
 
   useEffect(() => {
     let active = true
@@ -107,6 +113,15 @@ export default function InterviewSetup() {
   }, [])
 
   const difficulty = DIFFICULTIES.find((d) => d.id === difficultyId)
+  const radioKeys = { upDown: true }
+  const countKeys = useTablistKeys(COUNT_OPTIONS, count, setCount, (n) => `count-${n}`, radioKeys)
+  const difficultyKeys = useTablistKeys(
+    DIFFICULTIES.map((d) => d.id),
+    difficultyId,
+    setDifficultyId,
+    (id) => `difficulty-${id}`,
+    radioKeys,
+  )
   const jdOver = jd.length > JD_LIMIT
   const roleTrimmed = role.trim()
   const canStart = roleTrimmed.length > 0 && !jdOver && status !== 'starting' && !(countdown.secondsLeft > 0)
@@ -256,9 +271,9 @@ export default function InterviewSetup() {
               <span id="count-label" className="text-sm font-semibold text-slate-100">
                 Number of questions
               </span>
-              <div role="radiogroup" aria-labelledby="count-label" className="flex flex-wrap gap-2">
+              <div role="radiogroup" aria-labelledby="count-label" onKeyDown={countKeys.onKeyDown} className="flex flex-wrap gap-2">
                 {COUNT_OPTIONS.map((n) => (
-                  <Choice key={n} checked={count === n} onSelect={() => setCount(n)}>
+                  <Choice key={n} id={`count-${n}`} checked={count === n} onSelect={() => setCount(n)}>
                     {n}
                   </Choice>
                 ))}
@@ -270,9 +285,9 @@ export default function InterviewSetup() {
               <span id="difficulty-label" className="text-sm font-semibold text-slate-100">
                 Difficulty
               </span>
-              <div role="radiogroup" aria-labelledby="difficulty-label" className="flex flex-wrap gap-2">
+              <div role="radiogroup" aria-labelledby="difficulty-label" onKeyDown={difficultyKeys.onKeyDown} className="flex flex-wrap gap-2">
                 {DIFFICULTIES.map((d) => (
-                  <Choice key={d.id} checked={difficultyId === d.id} onSelect={() => setDifficultyId(d.id)}>
+                  <Choice key={d.id} id={`difficulty-${d.id}`} checked={difficultyId === d.id} onSelect={() => setDifficultyId(d.id)}>
                     {d.label}
                   </Choice>
                 ))}
@@ -295,6 +310,8 @@ export default function InterviewSetup() {
             </dl>
             {status === 'failed' && (
               <div
+                ref={startErrorRef}
+                tabIndex={-1}
                 role="alert"
                 className="rounded-lg border border-rose-500/40 bg-rose-500/[.08] px-3.5 py-3 text-[13px] leading-normal text-rose-300"
               >
@@ -319,7 +336,7 @@ export default function InterviewSetup() {
         </section>
       </div>
 
-      {status === 'starting' && <PreparingDialog count={count} onCancel={() => controller.current?.abort()} />}
+      {status === 'starting' && <PreparingDialog count={count} onCancel={() => controller.current?.abort()} fallbackRef={startErrorRef} />}
     </div>
   )
 }

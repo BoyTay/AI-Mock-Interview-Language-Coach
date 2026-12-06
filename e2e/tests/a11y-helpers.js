@@ -100,18 +100,30 @@ export async function failRequest(page, urlGlob, status = 500) {
   )
 }
 
-// The focused element must show a ring: an outline or a box-shadow ring, on itself or on the box around it.
+// The focused element must show a ring of its own: an outline with a visible colour, or a ring-style box-shadow
+// (no blur, at least 1px spread, visible colour). Tailwind's outline-none leaves a transparent 2px outline, and
+// cards have soft blurred shadows; neither counts.
 export async function expectVisibleFocus(page) {
   const focus = await page.evaluate(() => {
     const el = document.activeElement
     if (!el || el === document.body) return { ok: false, what: 'nothing focused' }
-    const ringed = (node) => {
-      const s = getComputedStyle(node)
-      return (s.outlineStyle !== 'none' && s.outlineWidth !== '0px') || s.boxShadow !== 'none'
+    const alphaOf = (color) => {
+      const m = color.match(/rgba?\(([^)]+)\)/)
+      if (!m) return 0
+      const parts = m[1].split(/[ ,/]+/).filter(Boolean)
+      return parts.length > 3 ? Number(parts[3]) : 1
     }
-    // A borderless editor may show its ring on the box around it (focus-within), up to two levels up.
-    const ok = [el, el.parentElement, el.parentElement?.parentElement].some((node) => node && ringed(node))
-    return { ok, what: `${el.tagName.toLowerCase()}[${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)}]` }
+    const s = getComputedStyle(el)
+    const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 && alphaOf(s.outlineColor) > 0
+    const ring =
+      s.boxShadow !== 'none' &&
+      s.boxShadow.split(/,(?![^(]*\))/).some((layer) => {
+        const color = layer.match(/rgba?\([^)]+\)/)?.[0] ?? ''
+        const [, , blur, spread] = layer.replace(color, '').trim().split(/\s+/).map(parseFloat)
+        return alphaOf(color) > 0 && blur === 0 && spread >= 1
+      })
+    const what = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}[${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)}]`
+    return { ok: outline || ring, what }
   })
   expect(focus.ok, `no visible focus ring on ${focus.what}`).toBe(true)
 }

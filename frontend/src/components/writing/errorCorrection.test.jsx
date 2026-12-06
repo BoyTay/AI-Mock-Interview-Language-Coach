@@ -79,3 +79,14 @@ test('the tab badge counts mistakes in the text and in the fallback list', () =>
   )
   expect(screen.getByRole('tab', { name: /Interactive Error Correction/ })).toHaveTextContent('3')
 })
+
+// The selected mark is drawn with an indigo-400 outline, the same as the global focus ring, so keyboard focus
+// on a mark gets its own white outline to stay distinguishable from the selection.
+test('mistake buttons show keyboard focus differently from selection', () => {
+  const segments = ['Some text ', mistake(1, 'bad', 'good'), '.']
+  const unplaced = [mistake(2, 'He go home.', 'He goes home.')]
+  render(<ErrorCorrection segments={segments} unplaced={unplaced} />)
+  const inText = screen.getByRole('button', { name: /bad/ })
+  const listed = within(screen.getByRole('list', { name: 'Mistakes not found in your text' })).getByRole('button')
+  for (const button of [inText, listed]) expect(button.className).toContain('focus-visible:outline-white')
+})

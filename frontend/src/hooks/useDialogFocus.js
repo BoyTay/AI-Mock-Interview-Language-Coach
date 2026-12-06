@@ -16,9 +16,10 @@ const FOCUSABLE = [
  * button inside the dialog has taken focus, and a browser may have moved focus off an opener that became disabled.
  * The dialog element needs tabIndex={-1} so it can hold focus when none of its controls is enabled.
  */
-export default function useDialogFocus(dialogRef, { onEscape, canEscape = true } = {}) {
-  const latest = useRef({ onEscape, canEscape })
-  latest.current = { onEscape, canEscape }
+// `fallbackRef` takes focus on close when the opener can't, e.g. a button still disabled by a retry countdown.
+export default function useDialogFocus(dialogRef, { onEscape, canEscape = true, fallbackRef } = {}) {
+  const latest = useRef({ onEscape, canEscape, fallbackRef })
+  latest.current = { onEscape, canEscape, fallbackRef }
   const openerRef = useRef(undefined)
   if (openerRef.current === undefined) openerRef.current = typeof document === 'undefined' ? null : document.activeElement
 
@@ -45,7 +46,8 @@ export default function useDialogFocus(dialogRef, { onEscape, canEscape = true }
       const first = items[0]
       const last = items[items.length - 1]
       const active = document.activeElement
-      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+      // The dialog container itself counts as the start: it holds focus while every button is disabled.
+      if (event.shiftKey && (active === first || active === dialog || !dialog.contains(active))) {
         event.preventDefault()
         last.focus()
       } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
@@ -58,6 +60,8 @@ export default function useDialogFocus(dialogRef, { onEscape, canEscape = true }
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) opener.focus()
+      if (document.activeElement === opener) return
+      latest.current.fallbackRef?.current?.focus()
     }
   }, [dialogRef])
 }

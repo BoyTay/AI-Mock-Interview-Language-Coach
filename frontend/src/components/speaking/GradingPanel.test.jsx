@@ -330,4 +330,11 @@ describe('GradingPanel speech in another language', () => {
     expect(mistakes).toHaveFocus()
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'speaking-tab-mistakes')
   })
+
+  test('transcript marks show keyboard focus differently from selection', () => {
+    render(<GradingPanel phase="result" result={RESULT} />)
+    for (const name of ['Pronunciation: issue', 'Filler: um']) {
+      expect(screen.getByRole('button', { name }).className).toContain('focus-visible:outline-white')
+    }
+  })
 })

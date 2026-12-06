@@ -256,3 +256,41 @@ test('a busy AI locks the start button until the wait is over', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('AI đang quá tải. Vui lòng thử lại sau 30 giây.')
   expect(screen.getByRole('button', { name: 'Thử lại sau 30s' })).toBeDisabled()
 })
+
+test('a busy start moves focus to the error, since Start session is locked', async () => {
+  startInterview.mockRejectedValueOnce(
+    Object.assign(new Error('x'), {
+      response: { status: 429, data: { error: { code: 'AI_BUSY', retry_after_seconds: 30 } }, headers: {} },
+    }),
+  )
+  const user = renderSetup()
+  await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
+
+  start().focus()
+  await user.keyboard('{Enter}')
+
+  const alert = await screen.findByRole('alert')
+  await waitFor(() => expect(alert).toHaveFocus())
+})
+
+test('the question count and difficulty move with the arrow keys, like radio groups', async () => {
+  const user = renderSetup()
+  await waitFor(() => expect(role()).toHaveValue('Java Backend Developer'))
+  const counts = within(screen.getByRole('radiogroup', { name: 'Number of questions' }))
+  const six = counts.getByRole('radio', { name: '6' })
+  expect(six).toHaveAttribute('tabindex', '0')
+  expect(counts.getByRole('radio', { name: '8' })).toHaveAttribute('tabindex', '-1')
+
+  six.focus()
+  await user.keyboard('{ArrowRight}')
+  const eight = counts.getByRole('radio', { name: '8' })
+  expect(eight).toHaveAttribute('aria-checked', 'true')
+  expect(eight).toHaveFocus()
+  expect(summary().getByText('8')).toBeInTheDocument()
+
+  const levels = within(screen.getByRole('radiogroup', { name: 'Difficulty' }))
+  levels.getByRole('radio', { checked: true }).focus()
+  await user.keyboard('{ArrowUp}')
+  expect(levels.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'true')
+  expect(levels.getByRole('radio', { name: 'Easy' })).toHaveFocus()
+})
