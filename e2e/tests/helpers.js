@@ -1,9 +1,13 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:8001/api/v1'
 // Real mode runs the same specs against the dev stack and real Gemini (Task 7); fixed fake texts are not checked there.
 export const REAL = process.env.E2E_REAL_GEMINI === '1'
+
+// A made-up one-page CV (fixtures/make_fixtures.md); its text includes "Java Backend Developer".
+export const CV_PDF = fileURLToPath(new URL('../fixtures/cv.pdf', import.meta.url))
 
 // The fake Gemini's fixed replies (e2e/fake_gemini/server.py).
 export const FAKE_TRANSCRIPT = 'An index lets the database find rows without scanning the whole table.'
