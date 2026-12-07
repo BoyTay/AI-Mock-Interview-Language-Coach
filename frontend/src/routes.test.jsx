@@ -7,6 +7,10 @@ vi.mock('@/api/interview', async (importOriginal) => ({
   fetchProfile: vi.fn().mockResolvedValue({ target_role: 'Dev', has_cv: true }),
 }))
 
+vi.mock('@/api/profile', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchProfile: vi.fn(() => new Promise(() => {})),
+}))
 vi.mock('@/api/writing', async (importOriginal) => ({
   ...(await importOriginal()),
   // Never settles: these tests check routing, not the prompt, and a late reply would update state outside act().
