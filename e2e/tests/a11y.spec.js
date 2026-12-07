@@ -11,7 +11,7 @@ import {
   failRequest,
   holdRequest,
 } from './a11y-helpers.js'
-import { ESSAY, seedDueCard, seedFinishedInterview, seedSpeakingSubmission, seedWritingSubmission } from './helpers.js'
+import { CV_PDF, ESSAY, seedDueCard, seedFinishedInterview, seedSpeakingSubmission, seedWritingSubmission } from './helpers.js'
 
 // Waits until the page has drawn its content and nothing is marked busy.
 async function settle(page) {
@@ -122,6 +122,13 @@ test.describe('interactive states at 1440', () => {
     await tabs.nth(1).click()
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
     await checkAxe(page, 'writing vocabulary tab')
+  })
+
+  test('profile with a CV uploaded', async ({ page }) => {
+    await page.goto('/profile')
+    await page.getByLabel('Choose PDF file').setInputFiles(CV_PDF)
+    await expect(page.getByLabel('Extracted CV text, scrollable')).toContainText('Java Backend Developer')
+    await checkAxe(page, 'profile cv uploaded')
   })
 
   test('recording in progress', async ({ page }) => {

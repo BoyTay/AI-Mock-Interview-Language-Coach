@@ -2,7 +2,6 @@ import { api } from './client'
 import {
   describeInterviewError,
   fetchAnswerAudio,
-  fetchProfile,
   fetchReport,
   finishInterview,
   startInterview,
@@ -15,14 +14,6 @@ afterEach(() => vi.restoreAllMocks())
 const httpError = (status, body = {}, headers = {}) =>
   Object.assign(new Error('Request failed'), { response: { status, data: body, headers } })
 const apiError = (code, message = 'x') => ({ error: { code, message } })
-
-test('fetchProfile reads the saved profile', async () => {
-  const data = { target_role: 'Java Backend Developer', has_cv: true }
-  const get = vi.spyOn(api, 'get').mockResolvedValue({ data })
-
-  expect(await fetchProfile()).toEqual(data)
-  expect(get).toHaveBeenCalledWith('/profile')
-})
 
 test('startInterview posts the settings in API names with a long timeout', async () => {
   const data = { session_id: 7 }

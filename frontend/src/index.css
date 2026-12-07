@@ -88,6 +88,16 @@
   }
 }
 
+/* An indeterminate progress bar: the bar slides across its track. */
+@keyframes indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
+}
+
 @keyframes blink {
   0%,
   100% {

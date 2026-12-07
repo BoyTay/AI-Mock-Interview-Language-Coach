@@ -1,22 +1,11 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { API, FAKE_TRANSCRIPT, REAL, articleCount, waitForAiReply } from './helpers.js'
+import { CV_PDF, FAKE_TRANSCRIPT, REAL, articleCount, waitForAiReply } from './helpers.js'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-
-test('upload CV, answer by text and voice, report, flashcard, dashboard', async ({ page, request }) => {
-  // 1. The CV goes in through the API: the Profile screen does not exist yet (issue #88).
-  const upload = await request.post(`${API}/profile/upload-cv`, {
-    multipart: {
-      file: { name: 'cv.pdf', mimeType: 'application/pdf', buffer: readFileSync(path.join(here, '..', 'fixtures', 'cv.pdf')) },
-    },
-  })
-  expect(upload.status()).toBe(200)
-  const cv = await upload.json()
-  expect(cv.char_count).toBeGreaterThan(0)
-  expect(cv.preview).not.toBe('')
+test('upload CV, answer by text and voice, report, flashcard, dashboard', async ({ page }) => {
+  // 1. Upload the CV on the Profile screen and read back what the interviewer will see.
+  await page.goto('/profile')
+  await page.getByLabel('Choose PDF file').setInputFiles(CV_PDF)
+  await expect(page.getByLabel('Extracted CV text, scrollable')).toContainText('Java Backend Developer')
 
   // 2. Set up a 4-question session.
   await page.goto('/interview')
