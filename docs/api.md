@@ -83,3 +83,13 @@ Lỗi tải CV: `413 FILE_TOO_LARGE`, `415 UNSUPPORTED_FILE_TYPE`, `422 CV_NO_TE
 | Endpoint | Việc |
 |---|---|
 | `GET /api/v1/dashboard/stats` | Mọi số liệu của Dashboard trong một lần gọi: số phiên, điểm kỹ thuật trung bình, band tiếng Anh ước tính, số thẻ đến hạn, streak, biểu đồ radar, điểm theo tuần và các phiên gần đây |
+
+## Giao diện dùng các endpoint ra sao
+
+Những hành vi của frontend mà API không tự nói ra:
+
+- **Writing:** đề lấy từ `GET /english/writing/prompts`, nút "New prompt" đổi đề, đồng hồ đếm ngược theo `suggested_minutes`. Bản nháp tự lưu vào `localStorage` (khoá `writing-draft:<task>`) sau 2 giây không gõ. Nút "Evaluate with AI" bị vô hiệu khi chưa đủ số từ tối thiểu; lỗi mạng hoặc rate limit hiện thông báo và giữ nguyên bài viết.
+- **Tô lỗi trong bài Writing:** `original_sentence` được tìm trong bài viết, bỏ qua khác biệt khoảng trắng; trong câu đó chỉ các từ sai bị gạch ngang và từ sửa tô xanh (diff mức từ). Bấm vào cụm lỗi để xem loại lỗi (Grammar/Vocabulary) và giải thích. Câu không tìm thấy trong bài được liệt kê ở danh sách "Mistakes not found in your text" bên dưới, nên không lỗi nào bị bỏ sót.
+- **Lưu vào Flashcards:** nút "Save to Flashcards" ở tab Vocabulary Upgrader và panel giải thích lỗi của Writing, ở từ bị đánh dấu và tab Mistakes của Speaking; nút "Add to Mistake Flashcards" ở từng câu của báo cáo phỏng vấn. Mỗi nút có trạng thái đang lưu, đã lưu, hoặc lỗi cho thử lại.
+- **Phỏng vấn:** mở `/interview`, chọn vai trò, JD, số câu và độ khó rồi bấm "Start session". Phiên đang làm được giữ trong `sessionStorage` của tab nên F5 không mất. Bấm "End Session" (có xác nhận) hoặc "Finish and view report" để xem báo cáo.
+- **Flashcards:** các nút Again, Hard, Good, Easy hiện khoảng ôn thật do SM-2 tính cho từng thẻ (`next_intervals`, ví dụ `1d`, `1d`, `14d`, `16d`), không dùng mốc cố định. Again và Hard cùng quay về 1 ngày theo công thức hiện tại, chỉ khác mức giảm hệ số dễ (EF).

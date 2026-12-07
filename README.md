@@ -150,4 +150,4 @@ Dùng Git Bash trên Windows thì thêm `MSYS_NO_PATHCONV=1` trước lệnh cu�
 | [e2e/README.md](e2e/README.md) | Stack kiểm thử end-to-end và Gemini giả |
 | [docs/evals/](docs/evals/) | Kết quả đo chất lượng chấm Writing và Interview |
 | [KeHoach.md](KeHoach.md) | Kế hoạch dự án và các quyết định cho v1.0 |
-| [design/](design/) | Bản thiết kế giao diện |
+| [design/](design/) | Bản thiết kế giao diện, mỗi màn một file `.dc.html` (`Main`, `Interview`, `SessionSetup`, `Writing`, `Speaking`, `Flashcards`, `Profile`), dữ liệu mẫu; chỉ hiển thị đúng trong canvas Design của Claude |
