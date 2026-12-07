@@ -9,10 +9,7 @@ const AI_TIMEOUT_MS = 90000
 // A recording can be up to 10 MB, which takes longer than the default 15s on a slow connection.
 const AUDIO_TIMEOUT_MS = 120000
 
-export async function fetchProfile() {
-  const { data } = await api.get('/profile')
-  return data
-}
+export { fetchProfile } from './profile'
 
 export async function startInterview({ targetRole, jobDescription, questionCount, difficulties }, { signal } = {}) {
   const body = { target_role: targetRole, question_count: questionCount }
