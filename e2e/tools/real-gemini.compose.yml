@@ -1,0 +1,7 @@
+# Points the end-to-end stack's backend at the real Gemini, for the README screenshots (docs/testing.md).
+# GEMINI_API_KEY comes from the repository's .env. Used only by hand, never by CI.
+services:
+  backend:
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
+      GEMINI_BASE_URL: ""
