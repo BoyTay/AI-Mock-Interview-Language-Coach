@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { updateProfile } from '@/api/profile'
 import DetailsCard from './DetailsCard'
@@ -58,18 +58,42 @@ test('saves the trimmed fields and reports it', async () => {
   expect(save()).toBeDisabled()
 })
 
-test('shows Saving… and sends one request for two quick clicks', async () => {
+test('shows Saving… and sends one request for two clicks in the same tick', async () => {
   let finish
   updateProfile.mockReturnValue(new Promise((resolve) => (finish = resolve)))
   const { user } = renderCard()
   await user.type(name(), '!')
   const button = save()
-  await user.click(button)
-  await user.click(button)
+  // Both clicks land before React re-renders, so only the in-flight guard can stop the second.
+  act(() => {
+    button.click()
+    button.click()
+  })
   expect(button).toHaveTextContent('Saving…')
   expect(updateProfile).toHaveBeenCalledTimes(1)
-  finish({ ...PROFILE, full_name: 'Pham Quoc Bao!' })
+  await act(async () => finish({ ...PROFILE, full_name: 'Pham Quoc Bao!' }))
   expect(await screen.findByText('Saved just now')).toBeInTheDocument()
+})
+
+test('typing while a save is in flight keeps the new text unsaved', async () => {
+  let finish
+  updateProfile.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+  const { user } = renderCard()
+  await user.clear(name())
+  await user.type(name(), 'Bao')
+  await user.click(save())
+  await user.type(role(), ' Lead')
+  await act(async () => finish({ ...PROFILE, full_name: 'Bao' }))
+  expect(role()).toHaveValue('Java Backend Developer Lead')
+  expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+})
+
+test('a saved save is announced', async () => {
+  const { user } = renderCard()
+  await user.type(name(), '!')
+  expect(screen.getByRole('status')).toHaveTextContent('')
+  await user.click(save())
+  expect(await screen.findByRole('status')).toHaveTextContent('Changes saved.')
 })
 
 test('a failed save keeps the edits and says so', async () => {
@@ -132,7 +156,23 @@ test('a stored goal outside the four shows as a fifth chip', () => {
   expect(screen.getByRole('radio', { name: 'IELTS 6.0' })).toHaveAttribute('aria-checked', 'true')
 })
 
-test('with no goal stored, the first chip is the Tab stop', () => {
-  renderCard({ ...PROFILE, english_target: null })
-  expect(screen.getByRole('radio', { name: 'IELTS 6.5' })).toHaveAttribute('tabindex', '0')
+test('with no goal stored, the first chip is the Tab stop and the arrows move on from it', async () => {
+  const { user } = renderCard({ ...PROFILE, english_target: null })
+  const first = screen.getByRole('radio', { name: 'IELTS 6.5' })
+  expect(first).toHaveAttribute('tabindex', '0')
+  first.focus()
+  await user.keyboard('{ArrowRight}')
+  expect(screen.getByRole('radio', { name: 'IELTS 7.0' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('with no name stored, changing anything else explains why Save is off', async () => {
+  const { user } = renderCard({ ...PROFILE, full_name: null })
+  await user.click(screen.getByRole('radio', { name: 'IELTS 7.5' }))
+  expect(screen.getByText('Enter your name so reports can address you.')).toBeInTheDocument()
+  expect(save()).toBeDisabled()
+})
+
+test('a stored name with spaces around it loads as saved', () => {
+  renderCard({ ...PROFILE, full_name: '  Pham Quoc Bao  ' })
+  expect(screen.getByText('All changes saved')).toBeInTheDocument()
 })

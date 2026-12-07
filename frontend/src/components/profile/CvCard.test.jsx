@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { uploadCv } from '@/api/profile'
 import CvCard from './CvCard'
@@ -132,12 +132,59 @@ test('picking the same file twice in a row uploads it twice', async () => {
   expect(uploadCv).toHaveBeenCalledTimes(2)
 })
 
+const drop = (target, f) => fireEvent.drop(target, { dataTransfer: { files: [f], types: ['Files'] } })
+
 test('a file dropped on the zone is uploaded', async () => {
   renderCard()
   const f = file()
-  fireEvent.drop(screen.getByText('Drop your CV here').closest('[data-dropzone]'), {
-    dataTransfer: { files: [f], types: ['Files'] },
-  })
+  drop(screen.getByText('Drop your CV here'), f)
   expect(await screen.findByLabelText('Extracted CV text, scrollable')).toBeInTheDocument()
   expect(uploadCv).toHaveBeenCalledWith(f)
+})
+
+test('a file dropped on a stored CV replaces it instead of opening in the browser', async () => {
+  renderCard({ cvText: OLD_TEXT })
+  const f = file()
+  const notCancelled = drop(extracted(), f)
+  expect(notCancelled).toBe(false)
+  expect(await screen.findByText('34 characters')).toBeInTheDocument()
+  expect(screen.getByText('cv.pdf')).toBeInTheDocument()
+  expect(uploadCv).toHaveBeenCalledWith(f)
+})
+
+test('a file dropped while uploading is ignored, not opened', async () => {
+  uploadCv.mockReturnValue(new Promise(() => {}))
+  const { user } = renderCard()
+  await pick(user)
+  expect(drop(screen.getByRole('region', { name: 'Your CV' }), file('other.pdf'))).toBe(false)
+  expect(uploadCv).toHaveBeenCalledTimes(1)
+})
+
+test('progress and success are announced', async () => {
+  let finish
+  uploadCv.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+  const { user } = renderCard()
+  const status = screen.getByRole('status')
+  expect(status).toHaveTextContent('')
+  await pick(user)
+  expect(status).toHaveTextContent('Reading your CV. This takes a few seconds.')
+  expect(screen.getByRole('progressbar', { name: 'Reading your CV' })).toBeInTheDocument()
+  await act(async () => finish({ char_count: 34, preview: 'ALEX' }))
+  expect(status).toHaveTextContent('CV uploaded. 34 characters.')
+})
+
+test('focus follows the card when its view changes', async () => {
+  uploadCv.mockRejectedValueOnce(apiError('CV_NO_TEXT_LAYER'))
+  const { user } = renderCard({ cvText: OLD_TEXT })
+  await pick(user)
+  expect(await screen.findByRole('alert')).toHaveFocus()
+  await user.click(screen.getByRole('button', { name: 'Keep current CV' }))
+  expect(extracted()).toHaveFocus()
+  await pick(user)
+  expect(await screen.findByLabelText('Extracted CV text, scrollable')).toHaveFocus()
+})
+
+test('nothing takes focus on first render', () => {
+  renderCard({ cvText: OLD_TEXT })
+  expect(document.body).toHaveFocus()
 })
