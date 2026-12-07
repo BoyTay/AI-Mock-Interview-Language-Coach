@@ -1,5 +1,5 @@
-// Takes the README screenshots from the end-to-end stack, with made-up data. See docs/testing.md:
-// the stack is pointed at the real Gemini for these, so the feedback on screen is real AI output.
+// Takes the README screenshots from the end-to-end stack, with made-up data. The stack is started with
+// tools/real-gemini.compose.yml so the feedback on screen is real AI output; see docs/testing.md.
 //
 //   cd e2e && node tools/screenshots.js                      every image
 //   cd e2e && node tools/screenshots.js interview-report     only the named ones (saves Gemini calls)
