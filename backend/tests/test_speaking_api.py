@@ -322,6 +322,37 @@ def test_prompts_endpoint_returns_a_prompt_with_limits(client):
     assert body["prompt"] == next(p.prompt for p in PROMPTS if p.id == body["id"])
 
 
+def test_get_submission_by_id(client, llm):
+    evaluate(client)
+    created = evaluate(client).json()
+
+    response = client.get(f"{URL}/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_get_unknown_submission_is_404(client):
+    response = client.get(f"{URL}/999")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "SUBMISSION_NOT_FOUND"
+
+
+def test_get_another_users_submission_is_404(client, db_session, llm):
+    created = evaluate(client).json()
+    other = UserProfile(target_role="Designer")
+    db_session.add(other)
+    db_session.flush()
+    db_session.get(SpeakingSubmission, created["id"]).user_id = other.id
+    db_session.commit()
+
+    response = client.get(f"{URL}/{created['id']}")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "SUBMISSION_NOT_FOUND"
+
+
 def test_the_openapi_schema_describes_the_multipart_body(client):
     schema = client.get("/openapi.json").json()
 
