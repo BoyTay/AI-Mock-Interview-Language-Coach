@@ -6,34 +6,17 @@ import { cn } from '@/lib/utils'
 const DOT = { INTERVIEW: 'bg-indigo-400', WRITING: 'bg-sky-400', SPEAKING: 'bg-violet-400' }
 const ACTION =
   'inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-700 px-3.5 text-[13px] font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800'
-const COMING_SOON = 'Speaking feedback review is coming soon'
 
+// Every kind the Dashboard lists has a review page; a row without one shows no action.
 function FeedbackAction({ row }) {
-  if (row.href) {
-    return (
-      <Link to={row.href} className={ACTION}>
-        View Feedback
-      </Link>
-    )
-  }
-  const noteId = `feedback-note-${row.key}`
+  if (!row.href) return null
   return (
-    <>
-      <button
-        type="button"
-        disabled
-        title={COMING_SOON}
-        aria-describedby={noteId}
-        className={cn(ACTION, 'cursor-not-allowed opacity-50 hover:border-slate-700 hover:bg-transparent')}
-      >
-        View Feedback
-      </button>
-      <span id={noteId} className="sr-only">
-        {COMING_SOON}
-      </span>
-    </>
+    <Link to={row.href} className={ACTION}>
+      View Feedback
+    </Link>
   )
 }
+
 const TH =
   'border-y border-slate-800 bg-[#0b1224] px-5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[.08em] text-slate-400'
 
@@ -45,8 +28,7 @@ export default function RecentSessions({ rows }) {
         <h2 className="text-base font-semibold text-slate-50">Recent Practice Sessions</h2>
         <span className="text-[13px] text-slate-400">Your last six sessions across both modes</span>
       </div>
-      {/* relative: the sr-only notes inside are absolutely positioned and would otherwise widen the page. */}
-      <div className="relative overflow-x-auto">
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
             <tr>

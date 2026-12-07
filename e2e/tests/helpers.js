@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 
 export const API = process.env.E2E_API_URL ?? 'http://localhost:8001/api/v1'
@@ -51,6 +52,39 @@ export async function seedWritingSubmission(request) {
     { task_type: 'TECH_STANDUP', prompt_topic: 'Daily standup', user_essay: ESSAY },
     201,
   )
+  return { submissionId: graded.id }
+}
+
+// answer.wav lasts about 6 s; Speaking needs at least 30 s, so its samples are played six times over (about 36 s).
+function longAnswerWav(times = 6) {
+  const wav = readFileSync(new URL('../fixtures/answer.wav', import.meta.url))
+  let at = 12
+  while (wav.toString('ascii', at, at + 4) !== 'data') at += 8 + wav.readUInt32LE(at + 4)
+  const fmt = wav.subarray(12, at)
+  const samples = wav.subarray(at + 8, at + 8 + wav.readUInt32LE(at + 4))
+  const data = Buffer.concat(Array(times).fill(samples))
+  const header = Buffer.alloc(8)
+  header.write('data', 0, 'ascii')
+  header.writeUInt32LE(data.length, 4)
+  const riff = Buffer.alloc(12)
+  riff.write('RIFF', 0, 'ascii')
+  riff.writeUInt32LE(4 + fmt.length + 8 + data.length, 4)
+  riff.write('WAVE', 8, 'ascii')
+  return Buffer.concat([riff, fmt, header, data])
+}
+
+// A graded Speaking recording made through the API, for the read-only review page.
+export async function seedSpeakingSubmission(request) {
+  const path = '/english/speaking/evaluate'
+  const response = await request.post(`${API}${path}`, {
+    multipart: {
+      audio: { name: 'recording.wav', mimeType: 'audio/wav', buffer: longAnswerWav() },
+      prompt_text: 'Give your daily standup update.',
+    },
+    timeout: 120_000,
+  })
+  expect(response.status(), `${path} → ${await response.text()}`).toBe(201)
+  const graded = await response.json()
   return { submissionId: graded.id }
 }
 

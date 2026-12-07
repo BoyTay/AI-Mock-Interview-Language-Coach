@@ -61,20 +61,18 @@ test('recent sessions table has the design columns and six rows', () => {
   expect(within(body).getAllByRole('row')).toHaveLength(6)
 })
 
-test('View Feedback opens the interview report and the writing review', () => {
+test('View Feedback opens the interview report, the writing review and the speaking review', () => {
   renderTable()
   const hrefs = screen.getAllByRole('link', { name: 'View Feedback' }).map((a) => a.getAttribute('href'))
-  expect(hrefs).toEqual(['/interview/41/report', '/english/writing/7', '/interview/40/report', '/english/writing/6'])
-})
-
-test('View Feedback is disabled for speaking, with a coming-soon note', () => {
-  renderTable()
-  const buttons = screen.getAllByRole('button', { name: 'View Feedback' })
-  expect(buttons).toHaveLength(2)
-  for (const button of buttons) {
-    expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription('Speaking feedback review is coming soon')
-  }
+  expect(hrefs).toEqual([
+    '/interview/41/report',
+    '/english/writing/7',
+    '/english/speaking/3',
+    '/interview/40/report',
+    '/english/writing/6',
+    '/english/speaking/2',
+  ])
+  expect(screen.queryByRole('button', { name: 'View Feedback' })).not.toBeInTheDocument()
 })
 
 test('score badges use the tone of the score', () => {

@@ -10,6 +10,11 @@ export async function fetchSpeakingPrompt() {
   return data
 }
 
+export async function fetchSpeakingSubmission(id) {
+  const { data } = await api.get(`/english/speaking/${id}`)
+  return data
+}
+
 export async function evaluateSpeech({ blob, mimeType, promptText, durationSeconds }) {
   const form = new FormData()
   form.append('audio', new File([blob], `recording.${extensionFor(mimeType)}`, { type: blob.type || mimeType }))

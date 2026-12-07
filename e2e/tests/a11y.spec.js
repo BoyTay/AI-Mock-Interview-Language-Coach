@@ -11,7 +11,7 @@ import {
   failRequest,
   holdRequest,
 } from './a11y-helpers.js'
-import { ESSAY, seedDueCard, seedFinishedInterview, seedWritingSubmission } from './helpers.js'
+import { ESSAY, seedDueCard, seedFinishedInterview, seedSpeakingSubmission, seedWritingSubmission } from './helpers.js'
 
 // Waits until the page has drawn its content and nothing is marked busy.
 async function settle(page) {
@@ -50,6 +50,13 @@ const ROUTES = [
     },
   },
   { name: 'speaking coach', open: (page) => page.goto('/english/speaking') },
+  {
+    name: 'speaking review',
+    open: async (page, request) => {
+      const { submissionId } = await seedSpeakingSubmission(request)
+      await page.goto(`/english/speaking/${submissionId}`)
+    },
+  },
   {
     name: 'flashcards',
     open: async (page, request) => {

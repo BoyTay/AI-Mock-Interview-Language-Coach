@@ -8,6 +8,7 @@ import InterviewSetup from '@/pages/InterviewSetup'
 import NotFound from '@/pages/NotFound'
 import Profile from '@/pages/Profile'
 import SpeakingCoach from '@/pages/SpeakingCoach'
+import SpeakingReview from '@/pages/SpeakingReview'
 import WritingCoach from '@/pages/WritingCoach'
 import WritingReview from '@/pages/WritingReview'
 
@@ -24,6 +25,7 @@ export const routes = [
       { path: 'english/writing', element: <WritingCoach /> },
       { path: 'english/writing/:submissionId', element: <WritingReview /> },
       { path: 'english/speaking', element: <SpeakingCoach /> },
+      { path: 'english/speaking/:submissionId', element: <SpeakingReview /> },
       { path: 'flashcards', element: <Flashcards /> },
       { path: 'profile', element: <Profile /> },
       { path: '*', element: <NotFound /> },
