@@ -16,6 +16,7 @@ vi.mock('@/api/writing', async (importOriginal) => ({
 vi.mock('@/api/speaking', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchSpeakingPrompt: vi.fn(() => new Promise(() => {})),
+  fetchSpeakingSubmission: vi.fn(() => new Promise(() => {})),
 }))
 
 function renderAt(path) {
@@ -29,6 +30,7 @@ test.each([
   ['/english/writing', 'English Writing Coach'],
   ['/english/writing/7', 'Writing feedback'],
   ['/english/speaking', 'English Speaking Coach'],
+  ['/english/speaking/3', 'Speaking feedback'],
   ['/flashcards', 'Mistake Flashcards'],
   ['/profile', 'CV & JD Profile'],
 ])('%s renders the "%s" heading', (path, heading) => {

@@ -87,7 +87,7 @@ test('toRecentRows formats writing and speaking rows', () => {
     { kind: 'SPEAKING', id: 3, title: 'Speaking', topic: 'S', score: 5.5, scale: 'BAND', created_at: '2026-11-28T08:00:00' },
   ])
   expect(writing).toMatchObject({ score: 'Band 6.0', tone: 'a', href: '/english/writing/7' })
-  expect(speaking).toMatchObject({ score: 'Band 5.5', tone: 'r', href: null })
+  expect(speaking).toMatchObject({ score: 'Band 5.5', tone: 'r', href: '/english/speaking/3' })
 })
 
 test('formatNumber drops a trailing .0', () => {

@@ -72,6 +72,7 @@ export function toMetrics(stats) {
 const HREF = {
   INTERVIEW: (id) => `/interview/${id}/report`,
   WRITING: (id) => `/english/writing/${id}`,
+  SPEAKING: (id) => `/english/speaking/${id}`,
 }
 
 export function toRecentRows(recent) {

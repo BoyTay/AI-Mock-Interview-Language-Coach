@@ -300,6 +300,16 @@ def get_speaking_prompt() -> SpeakingPromptOut:
     )
 
 
+# Declared after /speaking/prompts, otherwise "prompts" is parsed as an id.
+@router.get("/speaking/{submission_id}", response_model=SpeakingSubmissionOut)
+def get_speaking(submission_id: int, db: Session = Depends(get_db)) -> SpeakingSubmissionOut:
+    profile = get_default_profile(db)
+    submission = db.get(SpeakingSubmission, submission_id)
+    if submission is None or submission.user_id != profile.id:
+        raise AppError(404, "SUBMISSION_NOT_FOUND", "Không tìm thấy bài nộp")
+    return to_speaking_out(db, submission)
+
+
 @router.get("/writing", response_model=list[WritingSubmissionSummary])
 def list_writing(db: Session = Depends(get_db)) -> list[WritingSubmissionSummary]:
     profile = get_default_profile(db)
